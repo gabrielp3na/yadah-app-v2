@@ -4305,39 +4305,42 @@
  
 
 <script>
-/* YADAH IA - FASE 1: conversación de voz de solo consulta para conductores.
+/* YADAH IA - FASE 1.1: reconocimiento nativo Android.
    No modifica estados de carreras, GPS, MQTT ni reproducción de radio. */
 (function(){
   'use strict';
   const buttonId='yadah-driver-assistant-toggle';
   const statusId='yadah-driver-assistant-status';
-  let active=false, recognition=null, speaking=false, restarting=false, lastReply='';
+  let active=false, speaking=false, lastReply='';
   const statusEl=()=>document.getElementById(statusId);
   const buttonEl=()=>document.getElementById(buttonId);
+  const bridge=()=>window.YadahAndroid||null;
   const current=()=>String(window.currentUnit||localStorage.getItem('yadah_terminal_id')||'').trim();
-  const isDriver=()=>{const u=current();return !!u && !['Modulador','Clientes','Administrador Pro','Sin unidad'].includes(u);};
+  const isDriver=()=>{const u=current();return !!u&&!['Modulador','Clientes','Administrador Pro','Sin unidad'].includes(u);};
   const normalize=t=>String(t||'').toLocaleLowerCase('es-SV').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ').trim();
   function status(t){const el=statusEl();if(el){el.textContent=t;el.classList.toggle('visible',!!t);}}
-  function stopRecognition(){
-    restarting=false;
-    try{if(recognition) recognition.stop();}catch(e){}
+  function stopNative(){try{bridge()?.stopAssistantListening?.();}catch(e){console.warn('No se pudo detener el reconocimiento nativo:',e);}}
+  function startNative(){
+    if(!active||speaking)return;
+    const b=bridge();
+    if(!b||typeof b.startAssistantListening!=='function'){status('No se encontró el puente nativo de voz.');return;}
+    try{b.startAssistantListening();status('Escuchando continuamente. Hablá con naturalidad.');}
+    catch(e){status('No se pudo iniciar el reconocimiento nativo.');}
   }
   function speak(message){
-    if(!message || !('speechSynthesis' in window)){status(message||'');return;}
-    lastReply=message;
-    speaking=true;
-    stopRecognition();
+    if(!message||!('speechSynthesis' in window)){status(message||'');return;}
+    lastReply=message;speaking=true;stopNative();
     try{
+      window.speechSynthesis.cancel();
       const utterance=new SpeechSynthesisUtterance(message);
-      utterance.lang='es-SV'; utterance.rate=0.96; utterance.pitch=1; utterance.volume=1;
+      utterance.lang='es-SV';utterance.rate=0.96;utterance.pitch=1;utterance.volume=1;
       const voices=window.speechSynthesis.getVoices?window.speechSynthesis.getVoices():[];
       const spanish=voices.find(v=>/^es(-|_)/i.test(v.lang||''));
-      if(spanish) utterance.voice=spanish;
-      utterance.onend=()=>{speaking=false;if(active)startRecognition();};
-      utterance.onerror=()=>{speaking=false;if(active)startRecognition();};
-      window.speechSynthesis.resume();
-      window.speechSynthesis.speak(utterance);
-    }catch(e){speaking=false;status('No se pudo reproducir la respuesta de voz.');if(active)startRecognition();}
+      if(spanish)utterance.voice=spanish;
+      utterance.onend=()=>{speaking=false;if(active)startNative();};
+      utterance.onerror=()=>{speaking=false;if(active)startNative();};
+      window.speechSynthesis.resume();window.speechSynthesis.speak(utterance);
+    }catch(e){speaking=false;status('No se pudo reproducir la respuesta de voz.');if(active)startNative();}
   }
   function pendingReply(){
     const pending=window.YadahCareers?.getPending?.()||[];
@@ -4347,86 +4350,46 @@
     return 'Tenés '+ordered.length+' '+(ordered.length===1?'carrera pendiente':'carreras pendientes')+'. '+places+'. La primera en espera es '+String(ordered[0].place||'sin nombre')+'.';
   }
   function handleCommand(raw){
-    const t=normalize(raw);
-    if(!t)return;
+    const t=normalize(raw);if(!t)return;
     status('Escuché: '+raw);
-    if(/\b(me copias|me copia|estas ahi|estas ahi yadah|yadah me escuchas)\b/.test(t)){
-      speak('¡Fuerte y claro! Te escucho.');return;
-    }
-    if(/\b(detener asistente|apagar asistente|cerrar asistente|deja de escuchar)\b/.test(t)){
-      deactivate();status('Asistente apagado.');return;
-    }
-    if(/\b(repite|repeti|repetir)\b/.test(t)){
-      speak(lastReply||'Todavía no tengo una respuesta para repetir.');return;
-    }
-    if(/\b(cuantas carreras|que carreras|carreras pendientes|pedidos pendientes|tengo carreras|leer carreras)\b/.test(t)){
-      speak(pendingReply());return;
-    }
+    if(/\b(me copias|me copia|estas ahi|estas ahi yadah|yadah me escuchas)\b/.test(t)){speak('¡Fuerte y claro! Te escucho.');return;}
+    if(/\b(detener asistente|apagar asistente|cerrar asistente|deja de escuchar)\b/.test(t)){deactivate();return;}
+    if(/\b(repite|repeti|repetir)\b/.test(t)){speak(lastReply||'Todavía no tengo una respuesta para repetir.');return;}
+    if(/\b(cuantas carreras|que carreras|carreras pendientes|pedidos pendientes|tengo carreras|leer carreras)\b/.test(t)){speak(pendingReply());return;}
     speak('Te escucho, pero por ahora puedo consultar las carreras pendientes y repetir la última respuesta. ¡Fuerte y claro!');
   }
-  function startRecognition(){
-    if(!active||speaking||restarting)return;
-    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){status('Este dispositivo no ofrece reconocimiento de voz en esta pantalla.');deactivate(false);return;}
-    try{
-      recognition=new SR();
-      recognition.lang='es-SV';recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;
-      recognition.onresult=e=>{
-        for(let i=e.resultIndex;i<e.results.length;i++){
-          const result=e.results[i];
-          if(result.isFinal){
-            const phrase=String(result[0]?.transcript||'').trim();
-            if(phrase)handleCommand(phrase);
-            break;
-          }
-        }
-      };
-      recognition.onerror=e=>{
-        if(!active)return;
-        if(e.error==='not-allowed'||e.error==='service-not-allowed'){
-          status('Permiso de micrófono denegado. Revisá los permisos de YadahApp.');
-          deactivate(false);
-        }else if(e.error!=='no-speech'&&e.error!=='aborted'){
-          status('Problema de reconocimiento: '+e.error+'. Reintentando…');
-        }
-      };
-      recognition.onend=()=>{
-        recognition=null;
-        if(active&&!speaking&&!restarting){
-          restarting=true;
-          setTimeout(()=>{restarting=false;if(active&&!speaking)startRecognition();},550);
-        }
-      };
-      recognition.start();
-      status('Escuchando continuamente. Decí «Yadah, ¿me copias?»');
-    }catch(e){
-      recognition=null;
-      if(active){status('No se pudo activar el micrófono.');deactivate(false);}
-    }
+  function onNativeError(code){
+    if(!active)return;
+    if(code==='permission'){status('Falta permiso de micrófono. Permitilo para YadahApp.');return;}
+    if(code==='unavailable'){status('Android no tiene un servicio de reconocimiento de voz disponible.');return;}
+    if(code==='6'||code==='7'){status('No alcancé a entender. Seguime hablando.');return;}
+    status('Reconocimiento de voz: '+code+'. Reintentando…');
   }
+  window.YadahNativeSpeech={
+    onResult:handleCommand,
+    onStatus:(message)=>{if(active&&!speaking)status(message||'Escuchando…');},
+    onError:onNativeError
+  };
   function activate(){
     if(!isDriver()){status('El asistente está disponible en perfiles de conductor.');return;}
-    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){status('El reconocimiento de voz no está disponible en este dispositivo.');return;}
-    active=true;
-    const b=buttonEl();if(b){b.classList.add('active');b.setAttribute('aria-pressed','true');b.textContent='⏹ Apagar asistente';}
+    if(!bridge()||typeof bridge().startAssistantListening!=='function'){status('No se encontró el puente nativo. Actualizá la app Android.');return;}
+    active=true;const b=buttonEl();if(b){b.classList.add('active');b.setAttribute('aria-pressed','true');b.textContent='⏹ Apagar asistente';}
     speak('¡Fuerte y claro! Te escucho.');
   }
   function deactivate(update=true){
-    active=false;speaking=false;restarting=false;stopRecognition();
+    active=false;speaking=false;stopNative();
+    try{window.speechSynthesis?.cancel();}catch(e){}
     const b=buttonEl();if(b){b.classList.remove('active');b.setAttribute('aria-pressed','false');b.textContent='🎙️ Asistente';}
     if(update)status('Asistente apagado.');
   }
   function bind(){
-    const b=buttonEl();if(!b||b.dataset.bound==='1')return;
-    b.dataset.bound='1';
+    const b=buttonEl();if(!b||b.dataset.bound==='1')return;b.dataset.bound='1';
     if(!isDriver()){b.style.display='none';const st=statusEl();if(st)st.style.display='none';return;}
     b.addEventListener('click',()=>active?deactivate():activate());
     document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){deactivate();status('Asistente pausado al salir de la aplicación.');}});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
-})();
-</script>
+})();</script>
 
 </body>
  
