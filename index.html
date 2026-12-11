@@ -1732,7 +1732,7 @@
 
         const selected=String(unit||'').trim();
 
-        if(selected && selected!=='Clientes' && typeof bridge.setTrackingUnit==='function'){
+        if(selected && selected!=='Clientes' && selected!=='Modulador' && typeof bridge.setTrackingUnit==='function'){
 
           bridge.setTrackingUnit(selected);
 
@@ -3740,7 +3740,12 @@
 
             updateVehicleOnMap(`${currentUnit} (Tú)`, lon, lat, myHeading, mySpeed, isSosActive);
 
-            if (mqttClient && mqttClient.connected) mqttClient.publish(TOPIC_GPS, JSON.stringify({ unit: currentUnit, lat, lon, heading: myHeading, speed: mySpeed, isSos: isSosActive }));
+            // En Android, RadioForegroundService es la única fuente que publica GPS de flota.
+            // El navegador conserva esta ubicación para el mapa local, pero no duplica el mensaje MQTT.
+            const gpsNativoAndroidActivo = !!(window.YadahAndroid && typeof window.YadahAndroid.setTrackingUnit === 'function');
+            if (!gpsNativoAndroidActivo && mqttClient && mqttClient.connected) {
+              mqttClient.publish(TOPIC_GPS, JSON.stringify({ unit: currentUnit, lat, lon, heading: myHeading, speed: mySpeed, isSos: isSosActive }));
+            }
 
           }
 
