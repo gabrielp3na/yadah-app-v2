@@ -1056,6 +1056,18 @@
     window.addEventListener('touchstart', unlockAudioHardware, { passive: true });
     window.addEventListener('click', unlockAudioHardware, { passive: true });
  
+    // Sonidos locales del PTT: no se publican por MQTT ni se mezclan con la voz.
+    function playRadioOpenBeep() {
+      try { playBeep(1050, 0.075); } catch (e) {}
+    }
+ 
+    function playRadioRogerBeep() {
+      try {
+        playBeep(1250, 0.065);
+        window.setTimeout(() => { try { playBeep(850, 0.085); } catch (e) {} }, 78);
+      } catch (e) {}
+    }
+ 
     function playBeep(freq = 880, duration = 0.08) {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1788,9 +1800,12 @@
           } else if (topic === TOPIC_MESSAGES) {
             receiveTextOrPhotoMessage(JSON.parse(text));
           } else if (topic === TOPIC_VOICE_STREAM_TEST) {
-            // Mantener el mismo reproductor WebAudio en Android y navegador.
-            // No bloquear la recepción por la presencia del puente GPS nativo.
-            receiveVoiceStreamPacket(JSON.parse(text));
+            // En teléfonos Android de conductor, el servicio nativo es el único reproductor.
+            // En navegador/PC y dispositivos sin servicio nativo se conserva WebAudio.
+            const nativeRadioActive = !!(window.YadahAndroid
+              && typeof window.YadahAndroid.isRadioConnected === 'function'
+              && window.YadahAndroid.isRadioConnected());
+            if (!nativeRadioActive) receiveVoiceStreamPacket(JSON.parse(text));
           } else if (topic === TOPIC_VOICE_MESSAGE) {
             receiveSharedVoiceMessage(JSON.parse(text));
           } else if (topic === TOPIC_POI) {
@@ -2780,6 +2795,7 @@
       radioStreamMuteNode.connect(radioStreamAudioContext.destination);
  
       radioTalking = true;
+      playRadioOpenBeep();
  
       if (btnPtt) btnPtt.classList.add('active');
  
@@ -2863,7 +2879,9 @@
  
       event?.preventDefault?.();
  
-      stopRadioTalking();
+       const wasTransmitting = radioTalking;
+       stopRadioTalking();
+       if (wasTransmitting) playRadioRogerBeep();
  
     };
  
