@@ -49,6 +49,11 @@
   .header-icon-btn,.btn-header{width:37px;min-width:37px;height:37px}
   .header-actions{gap:3px}
 }
+
+#yadah-driver-assistant-toggle{background:#082f49;border-color:#22d3ee;color:#cffafe;min-width:132px}
+#yadah-driver-assistant-toggle.active{background:#075985;border-color:#7dd3fc;box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+#yadah-driver-assistant-status{display:none;max-width:min(260px,82vw);padding:7px 10px;border:1px solid #334155;border-radius:9px;background:rgba(3,7,18,.96);color:#bae6fd;font-size:.68rem;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.4);text-align:right}
+#yadah-driver-assistant-status.visible{display:block}
 </style><meta name="yadah-build" content="Detalles finales 28 - botones superiores ampliados y reloj local">
 </head>
 <body>
@@ -198,6 +203,8 @@
 <div id="yadah-career-fab">
     <button class="yc-btn primary" id="yc-new-btn" type="button">🚕 Carrera</button>
     <button class="yc-btn history" id="yc-history-btn" type="button">📋 Carreras</button>
+    <button class="yc-btn" id="yadah-driver-assistant-toggle" type="button" aria-pressed="false">🎙️ Asistente</button>
+    <div id="yadah-driver-assistant-status" role="status" aria-live="polite">Asistente apagado</div>
 </div>
 <div id="yadah-career-modal">
     <div class="yc-modal-card" onclick="event.stopPropagation()">
@@ -3701,7 +3708,7 @@
       }
       function init(){ if(ycInitialized)return; ycInitialized=true; loadLocal(); ensureDay(); bind(); render(); connect(); }
       if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true}); else init();
-      window.YadahCareers={createCareer,acceptCareer,finishCareer,cancelCareer,render,hasActiveCareerForUnit:(unit)=>ycState.careers.some(c=>c&&c.status==='active'&&String(c.driver||'')===String(unit||''))};
+      window.YadahCareers={createCareer,acceptCareer,finishCareer,cancelCareer,render,getPending:()=>ycState.careers.filter(c=>c&&c.status==='pending').map(c=>({id:c.id,place:c.place,createdAt:c.createdAt,nearestUnit:c.nearestUnit,nearestDistanceKm:c.nearestDistanceKm})),hasActiveCareerForUnit:(unit)=>ycState.careers.some(c=>c&&c.status==='active'&&String(c.driver||'')===String(unit||''))};
     })();
 </script>  <script>
     (function(){'use strict';
@@ -4296,6 +4303,131 @@
     })();
 </script>
  
+
+<script>
+/* YADAH IA - FASE 1: conversación de voz de solo consulta para conductores.
+   No modifica estados de carreras, GPS, MQTT ni reproducción de radio. */
+(function(){
+  'use strict';
+  const buttonId='yadah-driver-assistant-toggle';
+  const statusId='yadah-driver-assistant-status';
+  let active=false, recognition=null, speaking=false, restarting=false, lastReply='';
+  const statusEl=()=>document.getElementById(statusId);
+  const buttonEl=()=>document.getElementById(buttonId);
+  const current=()=>String(window.currentUnit||localStorage.getItem('yadah_terminal_id')||'').trim();
+  const isDriver=()=>{const u=current();return !!u && !['Modulador','Clientes','Administrador Pro','Sin unidad'].includes(u);};
+  const normalize=t=>String(t||'').toLocaleLowerCase('es-SV').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ').trim();
+  function status(t){const el=statusEl();if(el){el.textContent=t;el.classList.toggle('visible',!!t);}}
+  function stopRecognition(){
+    restarting=false;
+    try{if(recognition) recognition.stop();}catch(e){}
+  }
+  function speak(message){
+    if(!message || !('speechSynthesis' in window)){status(message||'');return;}
+    lastReply=message;
+    speaking=true;
+    stopRecognition();
+    try{
+      const utterance=new SpeechSynthesisUtterance(message);
+      utterance.lang='es-SV'; utterance.rate=0.96; utterance.pitch=1; utterance.volume=1;
+      const voices=window.speechSynthesis.getVoices?window.speechSynthesis.getVoices():[];
+      const spanish=voices.find(v=>/^es(-|_)/i.test(v.lang||''));
+      if(spanish) utterance.voice=spanish;
+      utterance.onend=()=>{speaking=false;if(active)startRecognition();};
+      utterance.onerror=()=>{speaking=false;if(active)startRecognition();};
+      window.speechSynthesis.resume();
+      window.speechSynthesis.speak(utterance);
+    }catch(e){speaking=false;status('No se pudo reproducir la respuesta de voz.');if(active)startRecognition();}
+  }
+  function pendingReply(){
+    const pending=window.YadahCareers?.getPending?.()||[];
+    if(!pending.length)return 'Por el momento no tenés carreras pendientes. ¡Fuerte y claro!';
+    const ordered=pending.slice().sort((a,b)=>Number(a.createdAt||0)-Number(b.createdAt||0));
+    const places=ordered.map((c,i)=>(i+1)+'. '+String(c.place||'Lugar sin nombre')).join('. ');
+    return 'Tenés '+ordered.length+' '+(ordered.length===1?'carrera pendiente':'carreras pendientes')+'. '+places+'. La primera en espera es '+String(ordered[0].place||'sin nombre')+'.';
+  }
+  function handleCommand(raw){
+    const t=normalize(raw);
+    if(!t)return;
+    status('Escuché: '+raw);
+    if(/\b(me copias|me copia|estas ahi|estas ahi yadah|yadah me escuchas)\b/.test(t)){
+      speak('¡Fuerte y claro! Te escucho.');return;
+    }
+    if(/\b(detener asistente|apagar asistente|cerrar asistente|deja de escuchar)\b/.test(t)){
+      deactivate();status('Asistente apagado.');return;
+    }
+    if(/\b(repite|repeti|repetir)\b/.test(t)){
+      speak(lastReply||'Todavía no tengo una respuesta para repetir.');return;
+    }
+    if(/\b(cuantas carreras|que carreras|carreras pendientes|pedidos pendientes|tengo carreras|leer carreras)\b/.test(t)){
+      speak(pendingReply());return;
+    }
+    speak('Te escucho, pero por ahora puedo consultar las carreras pendientes y repetir la última respuesta. ¡Fuerte y claro!');
+  }
+  function startRecognition(){
+    if(!active||speaking||restarting)return;
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){status('Este dispositivo no ofrece reconocimiento de voz en esta pantalla.');deactivate(false);return;}
+    try{
+      recognition=new SR();
+      recognition.lang='es-SV';recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;
+      recognition.onresult=e=>{
+        for(let i=e.resultIndex;i<e.results.length;i++){
+          const result=e.results[i];
+          if(result.isFinal){
+            const phrase=String(result[0]?.transcript||'').trim();
+            if(phrase)handleCommand(phrase);
+            break;
+          }
+        }
+      };
+      recognition.onerror=e=>{
+        if(!active)return;
+        if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+          status('Permiso de micrófono denegado. Revisá los permisos de YadahApp.');
+          deactivate(false);
+        }else if(e.error!=='no-speech'&&e.error!=='aborted'){
+          status('Problema de reconocimiento: '+e.error+'. Reintentando…');
+        }
+      };
+      recognition.onend=()=>{
+        recognition=null;
+        if(active&&!speaking&&!restarting){
+          restarting=true;
+          setTimeout(()=>{restarting=false;if(active&&!speaking)startRecognition();},550);
+        }
+      };
+      recognition.start();
+      status('Escuchando continuamente. Decí «Yadah, ¿me copias?»');
+    }catch(e){
+      recognition=null;
+      if(active){status('No se pudo activar el micrófono.');deactivate(false);}
+    }
+  }
+  function activate(){
+    if(!isDriver()){status('El asistente está disponible en perfiles de conductor.');return;}
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){status('El reconocimiento de voz no está disponible en este dispositivo.');return;}
+    active=true;
+    const b=buttonEl();if(b){b.classList.add('active');b.setAttribute('aria-pressed','true');b.textContent='⏹ Apagar asistente';}
+    speak('¡Fuerte y claro! Te escucho.');
+  }
+  function deactivate(update=true){
+    active=false;speaking=false;restarting=false;stopRecognition();
+    const b=buttonEl();if(b){b.classList.remove('active');b.setAttribute('aria-pressed','false');b.textContent='🎙️ Asistente';}
+    if(update)status('Asistente apagado.');
+  }
+  function bind(){
+    const b=buttonEl();if(!b||b.dataset.bound==='1')return;
+    b.dataset.bound='1';
+    if(!isDriver()){b.style.display='none';const st=statusEl();if(st)st.style.display='none';return;}
+    b.addEventListener('click',()=>active?deactivate():activate());
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){deactivate();status('Asistente pausado al salir de la aplicación.');}});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
+})();
+</script>
+
 </body>
  
 <!-- END YADAHAPP GPS + RADIO MERGE -->
