@@ -3351,8 +3351,33 @@
         const d=dayKey(now());
         if(ycState.day!==d){ ycState=freshState(); saveLocal(); }
       }
+      // Anuncios de nuevas carreras: cola propia para no cortar un aviso con otro.
+      const ycSpeechQueue=[];
+      let ycSpeechBusy=false;
+      function speakNextCareer(){
+        try{
+          if(!('speechSynthesis' in window) || ycSpeechBusy || !ycSpeechQueue.length) return;
+          const synth=window.speechSynthesis;
+          const text=ycSpeechQueue.shift();
+          const u=new SpeechSynthesisUtterance(text);
+          u.lang='es-SV'; u.rate=0.95; u.pitch=1;
+          const voices=synth.getVoices ? synth.getVoices() : [];
+          const spanish=voices.find(v=>/^es(-|_)/i.test(v.lang||''));
+          if(spanish) u.voice=spanish;
+          ycSpeechBusy=true;
+          u.onend=()=>{ycSpeechBusy=false; speakNextCareer();};
+          u.onerror=()=>{ycSpeechBusy=false; speakNextCareer();};
+          synth.resume();
+          synth.speak(u);
+        }catch(e){ycSpeechBusy=false;}
+      }
       function speakNewCareer(place){
-        try{ if(!('speechSynthesis' in window)) return; const text=('Nuevo pedido en '+String(place||'').trim()).trim(); if(!text) return; window.speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.lang='es-SV'; u.rate=0.95; u.pitch=1; window.speechSynthesis.speak(u); }catch(e){}
+        try{
+          const clean=String(place||'').trim();
+          if(!clean || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance==='undefined') return;
+          ycSpeechQueue.push('Nuevo pedido en '+clean);
+          speakNextCareer();
+        }catch(e){}
       }
       function normalizePlaceName(v){
         return String(v||'').toLocaleLowerCase('es-SV').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ ]/g,'').replace(/\s+/g,' ').trim();
