@@ -3616,17 +3616,25 @@
 
           } else if (topic === TOPIC_VOICE_STREAM_TEST) {
 
-            // En teléfonos Android de conductor, el servicio nativo es el único reproductor.
+            // Exclusividad por perfil: conductor Android = AudioTrack del servicio nativo.
 
-            // En navegador/PC y dispositivos sin servicio nativo se conserva WebAudio.
+            // Modulador/Admin Pro y navegador/PC = WebAudio; no se bloquea su escucha.
 
-            const nativeRadioActive = !!(window.YadahAndroid
+            // isRadioConnected() identifica el perfil conductor que usa el reproductor nativo.
 
-              && typeof window.YadahAndroid.isRadioConnected === 'function'
+            let nativeRadioOwner = false;
 
-              && window.YadahAndroid.isRadioConnected());
+            try {
 
-            if (!nativeRadioActive) receiveVoiceStreamPacket(JSON.parse(text));
+              nativeRadioOwner = !!(window.YadahAndroid
+
+                && typeof window.YadahAndroid.isRadioConnected === 'function'
+
+                && window.YadahAndroid.isRadioConnected());
+
+            } catch (e) { nativeRadioOwner = false; }
+
+            if (!nativeRadioOwner) receiveVoiceStreamPacket(JSON.parse(text));
 
           } else if (topic === TOPIC_VOICE_MESSAGE) {
 
@@ -5436,7 +5444,7 @@
 
       payload: voiceStreamBytesToBase64(encoded)
 
-    }), { qos: 1, retain: false });
+    }), { qos: 0, retain: false });
 
  
 
