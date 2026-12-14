@@ -4476,6 +4476,12 @@
 
   const voiceStreamReceiveSessions = new Map();
 
+  // Una sola conversacion de audio puede reproducirse a la vez en cada dispositivo.
+
+  let voiceStreamActiveSessionId = null;
+
+  const VOICE_STREAM_SESSION_IDLE_MS = 1800;
+
  
 
   const VOICE_STREAM_PREBUFFER_FRAMES = 2;
@@ -4667,6 +4673,62 @@
  
 
  
+
+ 
+
+  function voiceStreamAbortSession(sessionId, session) {
+
+    if (!session) return;
+
+    voiceStreamClearSessionTimer(session, 'gapTimer');
+
+    voiceStreamClearSessionTimer(session, 'prebufferTimer');
+
+    voiceStreamClearSessionTimer(session, 'idleTimer');
+
+    for (const source of session.sources || []) {
+
+      try { source.stop(); } catch (e) {}
+
+    }
+
+    if (session.sources) session.sources.clear();
+
+    session.packets.clear();
+
+    voiceStreamReceiveSessions.delete(sessionId);
+
+    if (voiceStreamActiveSessionId === sessionId) voiceStreamActiveSessionId = null;
+
+    if (!voiceStreamReceiveSessions.size && channelStatus && !radioTalking) {
+
+      channelStatus.className = 'channel-status';
+
+      channelStatus.textContent = '● CANAL LIBRE';
+
+    }
+
+  }
+
+ 
+
+  function voiceStreamArmIdleTimer(sessionId, session) {
+
+    voiceStreamClearSessionTimer(session, 'idleTimer');
+
+    session.idleTimer = setTimeout(() => {
+
+      if (voiceStreamReceiveSessions.get(sessionId) !== session || session.ended) return;
+
+      if (Date.now() - session.lastPacketAt >= VOICE_STREAM_SESSION_IDLE_MS) {
+
+        voiceStreamAbortSession(sessionId, session);
+
+      }
+
+    }, VOICE_STREAM_SESSION_IDLE_MS + 100);
+
+  }
 
  
 
@@ -4970,11 +5032,33 @@
 
  
 
+      // No mezclar emisores: una sola sesion activa por dispositivo.
+
+      if (voiceStreamActiveSessionId && voiceStreamActiveSessionId !== packet.session) {
+
+        const active = voiceStreamReceiveSessions.get(voiceStreamActiveSessionId);
+
+        if (active && Date.now() - active.lastPacketAt < VOICE_STREAM_SESSION_IDLE_MS) return;
+
+        if (active) voiceStreamAbortSession(voiceStreamActiveSessionId, active);
+
+        else voiceStreamActiveSessionId = null;
+
+      }
+
+      if (!voiceStreamActiveSessionId) voiceStreamActiveSessionId = packet.session;
+
+ 
+
       const ctx = ensureVoiceStreamReceiveContext();
 
  
 
       const session = getVoiceStreamSession(packet);
+
+      if (packet.kind === 'end') voiceStreamClearSessionTimer(session, 'idleTimer');
+
+      else voiceStreamArmIdleTimer(packet.session, session);
 
  
 
@@ -5341,6 +5425,8 @@
       source.onended = () => {
 
  
+
+        session.sources.delete(source);
 
         session.activeSources = Math.max(0, session.activeSources - 1);
 
