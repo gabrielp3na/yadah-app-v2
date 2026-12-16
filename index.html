@@ -2209,6 +2209,7 @@
     let yadahWebPlaybackBusy = false;
     let yadahWebActiveAudio = null;
     let yadahWebActiveAudioMsgId = null;
+    let yadahWebAudioWatchdog = null;
 
     let voicePlaybackQueue = [];
     let voicePlaybackBusy = false;
@@ -2644,6 +2645,10 @@
       }
 
       const next = yadahWebReadyVoiceQueue.shift();
+      if (!next || !next.dataUrl || next.dataUrl.length < 350) {
+        processWebReadyVoiceQueue();
+        return;
+      }
       yadahWebPlaybackBusy = true;
       yadahWebActiveAudioMsgId = next.msgId;
 
@@ -2654,9 +2659,17 @@
 
       const audio = new Audio(next.dataUrl);
       yadahWebActiveAudio = audio;
+      let finished = false;
 
       const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (yadahWebAudioWatchdog) {
+          clearTimeout(yadahWebAudioWatchdog);
+          yadahWebAudioWatchdog = null;
+        }
         if (yadahWebActiveAudio === audio) {
+          try { audio.pause(); } catch (e) {}
           yadahWebActiveAudio = null;
           yadahWebActiveAudioMsgId = null;
         }
@@ -2664,6 +2677,7 @@
         processWebReadyVoiceQueue();
       };
 
+      yadahWebAudioWatchdog = setTimeout(finish, 4200);
       audio.onended = finish;
       audio.onerror = finish;
       audio.play().catch(finish);
