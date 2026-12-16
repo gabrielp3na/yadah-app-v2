@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- YADAHAPP MERGE: GPS bridge from Detalles finales 28 GPS bridge + PRUEBA 3 fragmented MediaRecorder Opus/MP4 -->
+<!-- YADAHAPP MERGE: GPS bridge from Detalles finales 28 GPS bridge + PRUEBA 5 Opus streaming + Carreras & Aceptaciones por voz -->
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>YadahApp — PRUEBA 3 — Audio Cristalino Fragmentado</title>
+    <title>YadahApp — PRUEBA 5 — Audio Cristalino + Voz de Carreras</title>
     <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
     <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -54,7 +54,7 @@
 #yadah-driver-assistant-status{display:none;max-width:min(260px,82vw);padding:7px 10px;border:1px solid #334155;border-radius:9px;background:rgba(3,7,18,.96);color:#bae6fd;font-size:.68rem;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.4);text-align:right}
 #yadah-driver-assistant-status.visible{display:block}
 </style>
-<meta name="yadah-build" content="PRUEBA 3 - Audio cristalino fragmentado">
+<meta name="yadah-build" content="PRUEBA 5 - Audio cristalino + voz carreras">
 </head>
 <body>
 <div id="client-tracking-screen">
@@ -1734,15 +1734,11 @@
     const TOPIC_POI = 'yadah/radio/flota/poi'; const TOPIC_ASSIGN = 'yadah/radio/flota/assignment';
     const TOPIC_MESSAGES = 'yadah/radio/flota/messages';
     const TOPIC_VOICE_MESSAGE = 'yadah/radio/flota/voice_message';
-    const TOPIC_VOICE_CHUNKS = 'yadah/radio/flota/voice_stream_opus_v4';
+    const TOPIC_VOICE_CHUNKS = 'yadah/radio/flota/voice_stream_opus_v5';
     const TOPIC_CHANNEL_LOCK = 'yadah/radio/flota/channel_lock_v1';
 
     // ==========================================
     // CONTROL DEL CANAL DE AUDIO GRUPAL
-    // 1. Solo un transmisor autorizado a la vez.
-    // 2. Bloqueo por < 30s con aviso sonoro local ("Canal ocupado, espere su turno").
-    // 3. Interrupción permitida >= 30s con descarte inmediato.
-    // 4. Liberación automática al terminar, cancelar o desconectar.
     // ==========================================
     const YADAH_CHANNEL_PREEMPT_MS = 30000;
     const YADAH_CHANNEL_HEARTBEAT_MS = 3000;
@@ -2193,14 +2189,9 @@
     if (!trackingUnit) document.getElementById('btn-recenter')?.addEventListener('click', applyCameraPerspective);
 
     // ==========================================
-    // PRUEBA 4: TRANSMISIÓN PROGRESIVA CASI EN TIEMPO REAL (OPUS/MP4)
-    // 1. Primer toque: empieza a grabar y cada 1.2 segundos cierra un segmento
-    //    Opus/MP4 completo con su cabecera propia y lo envía por MQTT.
-    // 2. Los demás teléfonos empiezan a reproducir desde el primer segmento
-    //    (~1.2s después de empezar a hablar) encadenando los siguientes sin cortes.
-    // 3. En Android conductor suena SOLO en el servicio nativo (cero eco).
+    // PRUEBA 5: TRANSMISIÓN PROGRESIVA CONTINUA (OPUS/MP4)
     // ==========================================
-    const YADAH_SEGMENT_MS = 1200;
+    const YADAH_SEGMENT_MS = 1000;
     const YADAH_MAX_RECORDING_MS = 45000;
     let yadahIsRecordingVoice = false;
     let yadahMediaStream = null;
@@ -2273,7 +2264,7 @@
       const supportedMime = pickBestAudioMimeType();
       const chunks = [];
       const recorder = supportedMime
-        ? new MediaRecorder(yadahMediaStream, { mimeType: supportedMime, audioBitsPerSecond: 20000 })
+        ? new MediaRecorder(yadahMediaStream, { mimeType: supportedMime, audioBitsPerSecond: 32000 })
         : new MediaRecorder(yadahMediaStream);
       yadahRecordingMimeType = recorder.mimeType || supportedMime || 'audio/webm;codecs=opus';
       yadahActiveSegmentRecorder = recorder;
@@ -2423,7 +2414,6 @@
           timestamp: yadahRecordingStartedAt
         }), { qos: 0, retain: false });
 
-        // Arrancar primer segmento y rotar cada YADAH_SEGMENT_MS para envío progresivo
         startSingleSegmentRecorder();
         clearInterval(yadahSegmentLoopTimer);
         yadahSegmentLoopTimer = setInterval(() => {
@@ -2490,7 +2480,6 @@
 
       resetRecordingButtonUI();
 
-      // Cerrar y enviar el último segmento activo antes de emitir "end"
       if (lastRecorder && lastRecorder.state !== 'inactive') {
         await new Promise((resolve) => {
           const origStop = lastRecorder.onstop;
@@ -2523,7 +2512,6 @@
 
       if (!interrupted) {
         playRadioRogerBeep();
-        // Guardar en historial el primer segmento / nota para referencia en buzón
         if (yadahAllSessionSegments.length > 0) {
           saveItemToStorage({
             id: activeMsgId,
@@ -2632,9 +2620,6 @@
           }
         }
 
-        // REGLA ESTRICTA ANTI-ECO:
-        // En Android conductor, el servicio nativo (MediaPlayer en RadioForegroundService)
-        // es el ÚNICO reproductor. El WebView no reproduce nada.
         if (!isNativeAndroidDriver() && !yadahAudioMuted) {
           yadahWebReadyVoiceQueue.push({
             msgId: stream.msgId,
@@ -3096,14 +3081,15 @@
       let ycMqtt = null;
       let ycState = { version:1, day:'', careers:[] };
       let ycLastSerialized = '';
-      let ycInitialized = false;    let ycPanelOpen = true;
+      let ycInitialized = false;
+      let ycPanelOpen = true;
 
       const $ = id => document.getElementById(id);
       const now = () => Date.now();
       const dayKey = ts => new Date(ts).toLocaleDateString('en-CA');
       const unitName = () => (typeof currentUnit !== 'undefined' && currentUnit) ? currentUnit : 'Sin unidad';
-      const isMod = () => unitName() === 'Modulador';
-      const isDriverRole = () => !!unitName() && !isMod();
+      const isMod = () => unitName() === 'Modulador' || unitName() === 'Administrador Pro';
+      const isDriverRole = () => !!unitName() && !isMod() && unitName() !== 'Clientes' && unitName() !== 'Sin unidad';
       const canHearCareerVoice = () => {
         const u = unitName();
         return !!u && u !== 'Sin unidad' && u !== 'Clientes';
@@ -3112,6 +3098,13 @@
       const ycAnnouncedNewIds = new Set();
       const ycAnnouncedAcceptedIds = new Set();
       let ycInitialSyncProcessed = false;
+
+      function freshState(){ return {version:1, day:dayKey(now()), careers:[]}; }
+      function normalizeState(st){
+        const base=freshState();
+        if(!st || typeof st!=='object') return base;
+        const day=typeof st.day==='string'?st.day:base.day;
+        if(day!==base.day) return base;
         const careers=Array.isArray(st.careers)?st.careers:[];
         return {version:1,day,careers:careers.filter(c=>c && c.id && c.day===base.day)};
       }
@@ -3176,7 +3169,6 @@
       function speakAnnouncementText(phrase){
         const clean = String(phrase || '').trim();
         if (!clean || (typeof yadahAudioMuted !== 'undefined' && yadahAudioMuted)) return;
-        // En Android conductor, usar el TextToSpeech nativo para evitar duplicación y funcionar con pantalla apagada
         if (typeof isNativeAndroidDriver === 'function' && isNativeAndroidDriver()
             && window.YadahAndroid && typeof window.YadahAndroid.speakAnnouncement === 'function') {
           try { window.YadahAndroid.speakAnnouncement(clean); } catch (e) {}
@@ -3216,37 +3208,6 @@
         if (!cleanPlace || !rawDriver) return;
         const visibleDriver = (typeof displayUnitName === 'function') ? displayUnitName(rawDriver) : rawDriver;
         speakAnnouncementText(visibleDriver + ' aceptó ' + cleanPlace);
-      }
-      function ensureDay(){
-        const d=dayKey(now());
-        if(ycState.day!==d){ ycState=freshState(); saveLocal(); }
-      }
-      const ycSpeechQueue=[];
-      let ycSpeechBusy=false;
-      function speakNextCareer(){
-        try{
-          if(!('speechSynthesis' in window) || ycSpeechBusy || !ycSpeechQueue.length) return;
-          const synth=window.speechSynthesis;
-          const text=ycSpeechQueue.shift();
-          const u=new SpeechSynthesisUtterance(text);
-          u.lang='es-SV'; u.rate=0.95; u.pitch=1;
-          const voices=synth.getVoices ? synth.getVoices() : [];
-          const spanish=voices.find(v=>/^es(-|_)/i.test(v.lang||''));
-          if(spanish) u.voice=spanish;
-          ycSpeechBusy=true;
-          u.onend=()=>{ycSpeechBusy=false; speakNextCareer();};
-          u.onerror=()=>{ycSpeechBusy=false; speakNextCareer();};
-          synth.resume();
-          synth.speak(u);
-        }catch(e){ycSpeechBusy=false;}
-      }
-      function speakNewCareer(place){
-        try{
-          const clean=String(place||'').trim();
-          if(!clean || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance==='undefined') return;
-          ycSpeechQueue.push('Nuevo pedido en '+clean);
-          speakNextCareer();
-        }catch(e){}
       }
       function normalizePlaceName(v){
         return String(v||'').toLocaleLowerCase('es-SV').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ ]/g,'').replace(/\s+/g,' ').trim();
@@ -3331,7 +3292,9 @@
         if(window.YadahDestinationMemory?.remember) window.YadahDestinationMemory.remember(place,undefined,geo);
         ensureDay();
         const nearest=getNearestAvailableVehicle(geo);
-        ycState.careers.unshift({id:uid(),day:ycState.day,place,geo:geo||null,createdAt:now(),createdBy:unitName(),status:'pending',driver:null,acceptedAt:null,startedAt:null,finishedAt:null,nearestUnit:nearest?.unit||null,nearestDistanceKm:Number.isFinite(nearest?.distanceKm)?nearest.distanceKm:null});
+        const newId = uid();
+        ycAnnouncedNewIds.add(newId);
+        ycState.careers.unshift({id:newId,day:ycState.day,place,geo:geo||null,createdAt:now(),createdBy:unitName(),status:'pending',driver:null,acceptedAt:null,startedAt:null,finishedAt:null,nearestUnit:nearest?.unit||null,nearestDistanceKm:Number.isFinite(nearest?.distanceKm)?nearest.distanceKm:null});
         publishState(); closeModal();
       }
       function findCareer(id){ return ycState.careers.find(c=>c.id===id); }
