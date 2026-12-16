@@ -2249,6 +2249,7 @@
     let radioStreamSequence = 0;
     let radioStreamStartedAt = 0;
     let radioStreamPendingSamples = new Float32Array(0);
+    let radioStopTailTimer = null;
 
     function unlockRadioAudio() {
       voicePlaybackUnlocked = true;
@@ -2591,6 +2592,11 @@
 
     async function startRadioTalking() {
       if (radioButtonPressed || yadahShiftEnded) return;
+      if (radioStopTailTimer) {
+        clearTimeout(radioStopTailTimer);
+        radioStopTailTimer = null;
+        await finalizeRadioCapture(true);
+      }
       if (!isAuthorizedVoiceSender()) { alert('Este perfil no está autorizado para transmitir mensajes de voz.'); return; }
       if (!currentUnit || !mqttClient || !mqttClient.connected) {
         if (channelStatus) { channelStatus.className = 'channel-status blocked'; channelStatus.textContent = 'SIN CONEXIÓN'; }
@@ -2652,22 +2658,26 @@
         playRadioOpenBeep();
         if (btnPtt) btnPtt.classList.add('active');
         if (channelStatus) { channelStatus.className = 'channel-status transmitting'; channelStatus.textContent = '● TRANSMITIENDO MENSAJE DE VOZ…'; }
+        if (navigator.vibrate) navigator.vibrate(35);
       } catch (error) {
-        radioButtonPressed = false; radioTalking = false;
-        if (radioStreamSessionId) { releaseChannelLock(radioStreamSessionId, 'error'); radioStreamSessionId = ''; }
+        radioButtonPressed = false;
+        radioTalking = false;
+        if (radioStreamSessionId) {
+          releaseChannelLock(radioStreamSessionId, 'error');
+          radioStreamSessionId = '';
+        }
         if (radioRecordingStream) radioRecordingStream.getTracks().forEach(t => t.stop());
         radioRecordingStream = null;
         if (radioStreamAudioContext) { try { await radioStreamAudioContext.close(); } catch (e) {} radioStreamAudioContext = null; }
         radioStreamPendingSamples = new Float32Array(0);
         if (channelStatus) { channelStatus.className = 'channel-status blocked'; channelStatus.textContent = 'MICRÓFONO NO DISPONIBLE'; }
+        alert('No se pudo iniciar la grabación de audio. Revise el permiso del micrófono.');
       }
     }
 
-    async function stopRadioTalking(interrupted = false) {
-      if (!radioButtonPressed && !radioTalking) return;
+    async function finalizeRadioCapture(interrupted = false) {
       const activeSession = radioStreamSessionId;
-      radioButtonPressed = false; radioTalking = false;
-      if (btnPtt) btnPtt.classList.remove('active');
+      radioTalking = false;
       if (!interrupted && radioStreamPendingSamples.length > 0 && mqttClient && mqttClient.connected && activeSession) {
         const finalFrame = new Float32Array(VOICE_STREAM_FRAME_SAMPLES);
         finalFrame.set(radioStreamPendingSamples.subarray(0, VOICE_STREAM_FRAME_SAMPLES));
@@ -2684,6 +2694,29 @@
       radioRecordingStream = null; radioStreamProcessor = null; radioStreamMuteNode = null;
       if (radioStreamAudioContext) { try { await radioStreamAudioContext.close(); } catch (e) {} radioStreamAudioContext = null; }
       radioStreamSessionId = '';
+    }
+
+    async function stopRadioTalking(interrupted = false) {
+      if (!radioButtonPressed && !radioTalking && !radioStopTailTimer) return;
+      radioButtonPressed = false;
+      if (btnPtt) btnPtt.classList.remove('active');
+      if (radioStopTailTimer) {
+        clearTimeout(radioStopTailTimer);
+        radioStopTailTimer = null;
+      }
+      if (interrupted) {
+        await finalizeRadioCapture(true);
+        return;
+      }
+      if (channelStatus) {
+        channelStatus.className = 'channel-status transmitting';
+        channelStatus.textContent = '● ENVIANDO ÚLTIMAS PALABRAS…';
+      }
+      // Mantiene el micrófono abierto 450 ms extra al soltar para no cortar el último segundo de voz
+      radioStopTailTimer = setTimeout(() => {
+        radioStopTailTimer = null;
+        void finalizeRadioCapture(false);
+      }, 450);
     }
 
     function bindRadioPTT() {
