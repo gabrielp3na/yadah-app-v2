@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- YADAHAPP WEB — Versión completa con audio fluido (sin golpes rítmicos ni repetición) -->
+<!-- YADAHAPP — Versión unificada Web + Android Studio con GPS activo + audio fluido -->
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>YadahApp — Radio Flota 3D (Web)</title>
+    <title>YadahApp — Radio Flota 3D</title>
     <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
     <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -380,6 +380,104 @@
     const fleetStatusMap = {}, fleetMarkers = {};
     ALL_UNITS.forEach(id => { fleetStatusMap[id] = { lastSeen: 0, speed: 0, lat: null, lon: null, state: 'offline' }; });
 
+    let myLastCoords = null;
+    let myHeading = 0;
+    let mySpeed = 0;
+    let yadahGpsWatchId = null;
+
+    function syncNativeGpsUnit(unit) {
+      try {
+        const bridge = window.YadahAndroid;
+        if (!bridge) return;
+        const selected = String(unit || '').trim();
+        if (selected && isDriver() && typeof bridge.setTrackingUnit === 'function') {
+          bridge.setTrackingUnit(selected);
+        } else if (typeof bridge.stopTracking === 'function') {
+          bridge.stopTracking();
+        }
+      } catch (e) {}
+    }
+
+    function isNativeAndroidDriver() {
+      try {
+        return Boolean(window.YadahAndroid && isDriver());
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function updateGpsLockState(allowed) {
+      if (isModulator()) {
+        if (lblGpsStatus) { lblGpsStatus.textContent = 'Base Central'; lblGpsStatus.className = 'status-active'; }
+        if (btnPtt) { btnPtt.classList.remove('gps-disabled'); btnPtt.innerHTML = '<span>🎙️</span> MANTENER PARA HABLAR'; }
+        if (document.getElementById('gps-lock-banner')) document.getElementById('gps-lock-banner').style.display = 'none';
+        return;
+      }
+      if (allowed) {
+        if (lblGpsStatus) { lblGpsStatus.textContent = 'Activo'; lblGpsStatus.className = 'status-active'; }
+        if (btnPtt) { btnPtt.classList.remove('gps-disabled'); btnPtt.innerHTML = '<span>🎙️</span> MANTENER PARA HABLAR'; }
+        if (document.getElementById('gps-lock-banner')) document.getElementById('gps-lock-banner').style.display = 'none';
+      } else {
+        if (lblGpsStatus) { lblGpsStatus.textContent = 'Denegado/Apagado'; lblGpsStatus.className = 'status-warning'; }
+        if (btnPtt) { btnPtt.classList.add('gps-disabled'); btnPtt.innerHTML = '<span>🚫</span> GPS REQUERIDO'; }
+        if (document.getElementById('gps-lock-banner')) document.getElementById('gps-lock-banner').style.display = 'flex';
+      }
+    }
+
+    function calculateBearing(startLat, startLng, destLat, destLng) {
+      const y = Math.sin((destLng - startLng) * Math.PI / 180) * Math.cos(destLat * Math.PI / 180);
+      const x = Math.cos(startLat * Math.PI / 180) * Math.sin(destLat * Math.PI / 180) - Math.sin(startLat * Math.PI / 180) * Math.cos(destLat * Math.PI / 180) * Math.cos((destLng - startLng) * Math.PI / 180);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+
+    function startYadahGpsTracking() {
+      if (yadahGpsWatchId !== null) return;
+      if (!trackingUnit && navigator.geolocation) {
+        yadahGpsWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            updateGpsLockState(true);
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+            const now = Date.now();
+            let speedKmh = 0;
+            if (pos.coords.speed !== null && !isNaN(pos.coords.speed) && pos.coords.speed > 0.8) {
+              speedKmh = pos.coords.speed * 3.6;
+            } else if (myLastCoords && myLastCoords.timestamp) {
+              const dist = Math.hypot(lat - myLastCoords.lat, lon - myLastCoords.lon) * 111139;
+              const timeSec = (now - myLastCoords.timestamp) / 1000;
+              if (timeSec > 0 && dist > 2.5) speedKmh = (dist / timeSec) * 3.6;
+            }
+            if (pos.coords.heading !== null && !isNaN(pos.coords.heading)) {
+              myHeading = Math.round(pos.coords.heading);
+            } else if (myLastCoords && Math.hypot(lat - myLastCoords.lat, lon - myLastCoords.lon) > 0.00002) {
+              myHeading = Math.round(calculateBearing(myLastCoords.lat, myLastCoords.lon, lat, lon));
+            }
+            mySpeed = Math.round(speedKmh);
+            myLastCoords = { lat, lon, timestamp: now };
+            if (lblHeading) lblHeading.textContent = `${myHeading}°`;
+            if (lblSpeed) lblSpeed.textContent = `${mySpeed} km/h`;
+
+            if (isModulator() && mqttClient && mqttClient.connected) {
+              mqttClient.publish('yadah/radio/flota/modulator_gps', JSON.stringify({ lat, lon, timestamp: now }));
+            } else if (currentUnit && mqttClient && mqttClient.connected) {
+              mqttClient.publish(TOPIC_GPS, JSON.stringify({
+                unit: currentUnit,
+                lat,
+                lon,
+                heading: myHeading,
+                speed: mySpeed,
+                isSos: false
+              }));
+            }
+          },
+          () => updateGpsLockState(false),
+          { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+        );
+      } else if (!trackingUnit) {
+        updateGpsLockState(false);
+      }
+    }
+
     function solicitarAccesoPerfil(id) {
       const pass = prompt(`🔐 Ingrese la contraseña para [ ${id} ]:`);
       if (pass === null) return;
@@ -390,12 +488,14 @@
 
     function checkAuth() {
       if (currentUnit === 'Clientes') {
+        syncNativeGpsUnit(null);
         loginScreen.style.display = 'none';
         document.getElementById('client-queue-screen').style.display = 'flex';
         return;
       }
       document.getElementById('client-queue-screen').style.display = 'none';
       if (currentUnit) {
+        syncNativeGpsUnit(currentUnit);
         loginScreen.style.display = 'none';
         lblUnit.textContent = currentUnit;
         if (btnSos) btnSos.style.display = isDriver() ? 'flex' : 'none';
@@ -405,6 +505,7 @@
         if (btnUnlockBase) btnUnlockBase.style.display = isModulator() ? 'flex' : 'none';
         if (btnViewTop) btnViewTop.style.display = isDriver() ? 'flex' : 'none';
         if (document.getElementById('yadah-base-fab')) document.getElementById('yadah-base-fab').style.display = isModulator() ? 'block' : 'none';
+        updateGpsLockState(!!myLastCoords);
         connectNetwork();
       } else {
         loginScreen.style.display = 'flex';
@@ -415,11 +516,13 @@
       currentUnit = id;
       localStorage.setItem('yadah_terminal_id', id);
       checkAuth();
+      startYadahGpsTracking();
     }
 
     function logoutUnit() {
       if (radioTalking && radioStreamSessionId) void stopRadioTalking(false);
       else if (yadahChannelLock && yadahChannelLock.holder === currentUnit) releaseChannelLock(yadahChannelLock.session, 'logout');
+      syncNativeGpsUnit(null);
       if (mqttClient && mqttClient.connected && currentUnit) {
         mqttClient.publish('yadah/radio/flota/status', JSON.stringify({ unit: currentUnit, status: 'offline' }), { retain: true });
         mqttClient.end(true); mqttClient = null;
@@ -502,6 +605,11 @@
       yadahInterruptedSessions.add(sessionId);
       const s = voiceStreamReceiveSessions.get(sessionId);
       if (s) voiceStreamAbortSession(sessionId, s);
+      try {
+        if (window.YadahAndroid && typeof window.YadahAndroid.interruptAudioPlayback === 'function') {
+          window.YadahAndroid.interruptAudioPlayback(sessionId);
+        }
+      } catch (e) {}
     }
 
     function publishChannelLock(payload, retained = true) {
@@ -546,7 +654,10 @@
         try {
           const data = JSON.parse(message.toString());
           if (topic === TOPIC_CHANNEL_LOCK) handleChannelLockMessage(data);
-          else if (topic === TOPIC_VOICE_STREAM_TEST) receiveVoiceStreamPacket(data);
+          else if (topic === TOPIC_VOICE_STREAM_TEST) {
+            if (isNativeAndroidDriver()) return;
+            receiveVoiceStreamPacket(data);
+          }
         } catch (e) {}
       });
     }
@@ -554,6 +665,11 @@
     let yadahAudioMuted = false;
     document.getElementById('btn-audio-mode')?.addEventListener('click', () => {
       yadahAudioMuted = !yadahAudioMuted;
+      try {
+        if (window.YadahAndroid && typeof window.YadahAndroid.setAudioMuted === 'function') {
+          window.YadahAndroid.setAudioMuted(yadahAudioMuted);
+        }
+      } catch (e) {}
       const track = document.getElementById('audio-mode-track');
       const knob = document.getElementById('audio-mode-knob');
       if (track) track.style.background = yadahAudioMuted ? '#64748b' : '#38bdf8';
@@ -561,7 +677,7 @@
     });
 
     // ==========================================
-    // STREAMING DE AUDIO WEB SIN GOLPE RÍTMICO NI REPETICIÓN
+    // STREAMING DE AUDIO SIN GOLPE RÍTMICO NI REPETICIÓN
     // ==========================================
     let radioTalking = false, radioButtonPressed = false, radioRecordingStream = null;
     let radioStreamAudioContext = null, radioStreamProcessor = null, radioStreamMuteNode = null;
@@ -746,7 +862,7 @@
 
     function receiveVoiceStreamPacket(packet) {
       if (!packet || packet.sender === currentUnit || !packet.session) return;
-      if (yadahAudioMuted || yadahInterruptedSessions.has(packet.session)) return;
+      if (yadahAudioMuted || isNativeAndroidDriver() || yadahInterruptedSessions.has(packet.session)) return;
       if (packet.kind === 'interrupt') { markSessionInterrupted(packet.session); return; }
       try {
         if (!voiceStreamActiveSessionId) voiceStreamActiveSessionId = packet.session;
@@ -928,7 +1044,10 @@
       if (el) el.textContent = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
     }, 10000);
 
-    if (!trackingUnit) checkAuth();
+    if (!trackingUnit) {
+      checkAuth();
+      startYadahGpsTracking();
+    }
     bindRadioPTT();
 </script>
 </body>
