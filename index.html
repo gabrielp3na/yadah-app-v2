@@ -3104,14 +3104,14 @@
       const unitName = () => (typeof currentUnit !== 'undefined' && currentUnit) ? currentUnit : 'Sin unidad';
       const isMod = () => unitName() === 'Modulador';
       const isDriverRole = () => !!unitName() && !isMod();
+      const canHearCareerVoice = () => {
+        const u = unitName();
+        return !!u && u !== 'Sin unidad' && u !== 'Clientes';
+      };
       const uid = () => (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('yc_'+Date.now()+'_'+Math.random().toString(16).slice(2));
-
-      function freshState(){ return {version:1, day:dayKey(now()), careers:[]}; }
-      function normalizeState(st){
-        const base=freshState();
-        if(!st || typeof st!=='object') return base;
-        const day=typeof st.day==='string'?st.day:base.day;
-        if(day!==base.day) return base;
+      const ycAnnouncedNewIds = new Set();
+      const ycAnnouncedAcceptedIds = new Set();
+      let ycInitialSyncProcessed = false;
         const careers=Array.isArray(st.careers)?st.careers:[];
         return {version:1,day,careers:careers.filter(c=>c && c.id && c.day===base.day)};
       }
@@ -3140,10 +3140,82 @@
               const incoming=normalizeState(JSON.parse(msg.toString()));
               const raw=JSON.stringify(incoming);
               if(raw===ycLastSerialized) return;
-              const previousIds=new Set((ycState.careers||[]).map(c=>c.id)); const firstSync=!ycLastSerialized; ycState=incoming; ycLastSerialized=raw; if(!firstSync && isDriverRole()){ const nuevos=(incoming.careers||[]).filter(c=>c && c.status==='pending' && !previousIds.has(c.id)).reverse(); nuevos.forEach(c=>speakNewCareer(c.place)); } saveLocal(); render();
+              const list = incoming.careers || [];
+              if (!ycInitialSyncProcessed) {
+                list.forEach(c => {
+                  if (!c || !c.id) return;
+                  ycAnnouncedNewIds.add(c.id);
+                  if (c.status !== 'pending') ycAnnouncedAcceptedIds.add(c.id);
+                });
+                ycInitialSyncProcessed = true;
+              } else if (canHearCareerVoice()) {
+                const nuevos = list.filter(c => c && c.status === 'pending' && !ycAnnouncedNewIds.has(c.id)).reverse();
+                nuevos.forEach(c => {
+                  ycAnnouncedNewIds.add(c.id);
+                  if (String(c.createdBy || '') !== unitName()) {
+                    speakNewCareer(c.place);
+                  }
+                });
+                const aceptados = list.filter(c => c && c.status === 'active' && !ycAnnouncedAcceptedIds.has(c.id)).reverse();
+                aceptados.forEach(c => {
+                  ycAnnouncedAcceptedIds.add(c.id);
+                  speakAcceptedCareer(c.driver, c.place);
+                });
+              }
+              ycState=incoming; ycLastSerialized=raw; saveLocal(); render();
             }catch(e){}
           });
         }catch(e){}
+      }
+      function ensureDay(){
+        const d=dayKey(now());
+        if(ycState.day!==d){ ycState=freshState(); saveLocal(); }
+      }
+      const ycSpeechQueue=[];
+      let ycSpeechBusy=false;
+      function speakAnnouncementText(phrase){
+        const clean = String(phrase || '').trim();
+        if (!clean || (typeof yadahAudioMuted !== 'undefined' && yadahAudioMuted)) return;
+        // En Android conductor, usar el TextToSpeech nativo para evitar duplicación y funcionar con pantalla apagada
+        if (typeof isNativeAndroidDriver === 'function' && isNativeAndroidDriver()
+            && window.YadahAndroid && typeof window.YadahAndroid.speakAnnouncement === 'function') {
+          try { window.YadahAndroid.speakAnnouncement(clean); } catch (e) {}
+          return;
+        }
+        try {
+          if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+          ycSpeechQueue.push(clean);
+          speakNextCareer();
+        } catch (e) {}
+      }
+      function speakNextCareer(){
+        try{
+          if(!('speechSynthesis' in window) || ycSpeechBusy || !ycSpeechQueue.length) return;
+          const synth=window.speechSynthesis;
+          const text=ycSpeechQueue.shift();
+          const u=new SpeechSynthesisUtterance(text);
+          u.lang='es-SV'; u.rate=0.95; u.pitch=1;
+          const voices=synth.getVoices ? synth.getVoices() : [];
+          const spanish=voices.find(v=>/^es(-|_)/i.test(v.lang||''));
+          if(spanish) u.voice=spanish;
+          ycSpeechBusy=true;
+          u.onend=()=>{ycSpeechBusy=false; speakNextCareer();};
+          u.onerror=()=>{ycSpeechBusy=false; speakNextCareer();};
+          synth.resume();
+          synth.speak(u);
+        }catch(e){ycSpeechBusy=false;}
+      }
+      function speakNewCareer(place){
+        const clean=String(place||'').trim();
+        if(!clean) return;
+        speakAnnouncementText('Nuevo pedido en ' + clean);
+      }
+      function speakAcceptedCareer(driverId, place){
+        const cleanPlace = String(place || '').trim();
+        const rawDriver = String(driverId || '').trim();
+        if (!cleanPlace || !rawDriver) return;
+        const visibleDriver = (typeof displayUnitName === 'function') ? displayUnitName(rawDriver) : rawDriver;
+        speakAnnouncementText(visibleDriver + ' aceptó ' + cleanPlace);
       }
       function ensureDay(){
         const d=dayKey(now());
@@ -3267,6 +3339,8 @@
         const c=findCareer(id); if(!c || c.status!=='pending') return;
         if(!confirm('¿Tomar esta carrera?\n\n'+c.place)) return;
         c.status='active'; c.driver=unitName(); c.acceptedAt=now(); c.startedAt=now();
+        ycAnnouncedNewIds.add(c.id);
+        ycAnnouncedAcceptedIds.add(c.id);
         if(isDriver()){ firstPersonMode=true; driverMapExploreMode=false; updateViewButtonUI(); applyCameraPerspective(); }
         publishState();
       }
