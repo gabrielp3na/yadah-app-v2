@@ -1153,7 +1153,7 @@
     }
     function voiceStreamApplyFade(samples) {
       if (!samples || !samples.length) return samples;
-      const fade = Math.min(8, Math.floor(samples.length / 16));
+      const fade = Math.min(48, Math.floor(samples.length / 8));
       for (let i = 0; i < fade; i++) {
         const gain = i / fade;
         samples[i] *= gain;
@@ -1309,7 +1309,7 @@
     }
 
     function voiceStreamPublishFrame(frame) {
-      if (!frame || frame.length !== VOICE_STREAM_FRAME_SAMPLES || !mqttClient || !mqttClient.connected || !radioStreamSessionId) return;
+      if (!frame || !frame.length || frame.length > VOICE_STREAM_FRAME_SAMPLES || !mqttClient || !mqttClient.connected || !radioStreamSessionId) return;
       const encoded = voiceStreamEncode(frame);
       if (!encoded) return;
       mqttClient.publish(TOPIC_VOICE_STREAM_TEST, JSON.stringify({
@@ -1375,9 +1375,8 @@
       radioButtonPressed = false; radioTalking = false;
       btnPtt.classList.remove('active');
       if (!interrupted && radioStreamPendingSamples.length > 0 && mqttClient && mqttClient.connected && activeSession) {
-        const finalFrame = new Float32Array(VOICE_STREAM_FRAME_SAMPLES);
-        finalFrame.set(radioStreamPendingSamples.subarray(0, VOICE_STREAM_FRAME_SAMPLES));
-        voiceStreamPublishFrame(finalFrame);
+        const tailLen = Math.min(radioStreamPendingSamples.length, VOICE_STREAM_FRAME_SAMPLES);
+        voiceStreamPublishFrame(radioStreamPendingSamples.subarray(0, tailLen));
       }
       radioStreamPendingSamples = new Float32Array(0);
       if (mqttClient && mqttClient.connected && activeSession) {
