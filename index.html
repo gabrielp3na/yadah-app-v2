@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- YADAHAPP — Versión unificada Web + Android Studio con GPS activo + audio fluido -->
+<!-- YADAHAPP — Versión completa unificada con GPS activo, marcador en mapa y audio fluido -->
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -384,6 +384,41 @@
     let myHeading = 0;
     let mySpeed = 0;
     let yadahGpsWatchId = null;
+    let initialCentering = false;
+
+    function createVehicleMarkerElement(unitName) {
+      const container = document.createElement('div');
+      container.className = 'car-marker-container';
+      const badge = document.createElement('div');
+      badge.className = 'car-badge';
+      badge.innerHTML = `<div><strong>${unitName}</strong></div><div class="unit-speed-txt" style="font-size:0.6rem;color:#38bdf8;">0 km/h</div>`;
+      container.appendChild(badge);
+      const rotator = document.createElement('div');
+      rotator.className = 'car-svg-rotator';
+      rotator.innerHTML = `<svg viewBox="0 0 48 48" width="44" height="44"><ellipse cx="24" cy="24" rx="14" ry="21" fill="rgba(0,0,0,0.5)"/><rect x="13" y="6" width="22" height="36" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="2"/><path d="M16 15 L32 15 L29 20 L19 20 Z" fill="#38bdf8"/><rect x="16" y="21" width="16" height="12" rx="2" fill="#1f2937"/><path d="M18 34 L30 34 L29 37 L19 37 Z" fill="#38bdf8" opacity="0.8"/></svg>`;
+      container.appendChild(rotator);
+      return { container, rotator, badge };
+    }
+
+    function updateVehicleOnMap(unitId, lon, lat, heading = 0, speed = 0) {
+      if (!map || !Number.isFinite(Number(lon)) || !Number.isFinite(Number(lat))) return;
+      const coords = [Number(lon), Number(lat)];
+      if (!fleetMarkers[unitId]) {
+        const { container, rotator, badge } = createVehicleMarkerElement(unitId);
+        fleetMarkers[unitId] = {
+          marker: new maplibregl.Marker({ element: container }).setLngLat(coords).addTo(map),
+          rotator,
+          badge
+        };
+      } else {
+        fleetMarkers[unitId].marker.setLngLat(coords);
+      }
+      const speedEl = fleetMarkers[unitId].badge?.querySelector('.unit-speed-txt');
+      if (speedEl) speedEl.textContent = `${Math.round(speed)} km/h`;
+      if (fleetMarkers[unitId].rotator && Number.isFinite(Number(heading))) {
+        fleetMarkers[unitId].rotator.style.transform = `rotate(${Math.round(heading)}deg)`;
+      }
+    }
 
     function syncNativeGpsUnit(unit) {
       try {
@@ -459,7 +494,16 @@
 
             if (isModulator() && mqttClient && mqttClient.connected) {
               mqttClient.publish('yadah/radio/flota/modulator_gps', JSON.stringify({ lat, lon, timestamp: now }));
+              if (!initialCentering && map) {
+                map.easeTo({ center: [lon, lat], zoom: 16.5, duration: 500 });
+                initialCentering = true;
+              }
             } else if (currentUnit && mqttClient && mqttClient.connected) {
+              updateVehicleOnMap(`${currentUnit} (Tú)`, lon, lat, myHeading, mySpeed);
+              if (!initialCentering && map) {
+                map.easeTo({ center: [lon, lat], zoom: 16.5, duration: 500 });
+                initialCentering = true;
+              }
               mqttClient.publish(TOPIC_GPS, JSON.stringify({
                 unit: currentUnit,
                 lat,
@@ -468,6 +512,12 @@
                 speed: mySpeed,
                 isSos: false
               }));
+            } else if (map) {
+              updateVehicleOnMap(currentUnit || 'Vehículo', lon, lat, myHeading, mySpeed);
+              if (!initialCentering) {
+                map.easeTo({ center: [lon, lat], zoom: 16.5, duration: 500 });
+                initialCentering = true;
+              }
             }
           },
           () => updateGpsLockState(false),
@@ -654,6 +704,9 @@
         try {
           const data = JSON.parse(message.toString());
           if (topic === TOPIC_CHANNEL_LOCK) handleChannelLockMessage(data);
+          else if (topic === TOPIC_GPS && data && data.unit && data.unit !== currentUnit) {
+            updateVehicleOnMap(data.unit, data.lon, data.lat, data.heading, data.speed);
+          }
           else if (topic === TOPIC_VOICE_STREAM_TEST) {
             if (isNativeAndroidDriver()) return;
             receiveVoiceStreamPacket(data);
