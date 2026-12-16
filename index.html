@@ -1734,7 +1734,7 @@
     const TOPIC_POI = 'yadah/radio/flota/poi'; const TOPIC_ASSIGN = 'yadah/radio/flota/assignment';
     const TOPIC_MESSAGES = 'yadah/radio/flota/messages';
     const TOPIC_VOICE_MESSAGE = 'yadah/radio/flota/voice_message';
-    const TOPIC_VOICE_CHUNKS = 'yadah/radio/flota/voice_chunks_v2';
+    const TOPIC_VOICE_CHUNKS = 'yadah/radio/flota/voice_stream_opus_v4';
     const TOPIC_CHANNEL_LOCK = 'yadah/radio/flota/channel_lock_v1';
 
     // ==========================================
@@ -1821,7 +1821,7 @@
       if (!sessionId) return;
       if (yadahInterruptedSessions.size > 40) yadahInterruptedSessions.clear();
       yadahInterruptedSessions.add(sessionId);
-      yadahIncomingVoiceAssemblies.delete(sessionId);
+      yadahIncomingStreamSessions.delete(sessionId);
       for (let i = yadahWebReadyVoiceQueue.length - 1; i >= 0; i--) {
         if (yadahWebReadyVoiceQueue[i].msgId === sessionId) {
           yadahWebReadyVoiceQueue.splice(i, 1);
@@ -2190,38 +2190,35 @@
       button.addEventListener('click', () => setTimeout(closeMapOptions, 0));
     });
 
-    if (!trackingUnit && document.getElementById('btn-recenter')) document.getElementById('btn-recenter').addEventListener('click', applyCameraPerspective);
+    if (!trackingUnit) document.getElementById('btn-recenter')?.addEventListener('click', applyCameraPerspective);
 
     // ==========================================
-    // PRUEBA 3: GRABACIÓN COMPLETA -> FRAGMENTOS MQTT -> RECONSTRUCCIÓN
-    // 1. Primer toque: graba audio localmente con MediaRecorder (Opus/MP4 cristalino).
-    // 2. Segundo toque: detiene, fragmenta en bloques seguros y envía por MQTT.
-    // 3. Los demás dispositivos reciben, ordenan, reconstruyen el audio completo
-    //    y lo reproducen en una sola ruta (MediaPlayer nativo en Android conductor,
-    //    o reproductor único en WebView para Modulador/Admin/PC).
+    // PRUEBA 4: TRANSMISIÓN PROGRESIVA CASI EN TIEMPO REAL (OPUS/MP4)
+    // 1. Primer toque: empieza a grabar y cada 1.2 segundos cierra un segmento
+    //    Opus/MP4 completo con su cabecera propia y lo envía por MQTT.
+    // 2. Los demás teléfonos empiezan a reproducir desde el primer segmento
+    //    (~1.2s después de empezar a hablar) encadenando los siguientes sin cortes.
+    // 3. En Android conductor suena SOLO en el servicio nativo (cero eco).
     // ==========================================
-    const YADAH_CHUNK_SIZE_BYTES = 12000; // ~16 KB en Base64 por paquete MQTT
+    const YADAH_SEGMENT_MS = 1200;
     const YADAH_MAX_RECORDING_MS = 45000;
     let yadahIsRecordingVoice = false;
-    let yadahMediaRecorder = null;
     let yadahMediaStream = null;
-    let yadahRecordedChunks = [];
+    let yadahActiveSegmentRecorder = null;
+    let yadahSegmentLoopTimer = null;
+    let yadahRecordingTimer = null;
     let yadahRecordingSessionId = '';
     let yadahRecordingStartedAt = 0;
-    let yadahRecordingTimer = null;
     let yadahRecordingMimeType = 'audio/webm;codecs=opus';
+    let yadahOutgoingSegmentSeq = 0;
+    let yadahAllSessionSegments = [];
 
-    // Caché temporal de mensajes enviados para responder a reintentos (NACK)
-    const yadahOutgoingVoiceCache = new Map();
-    // Ensamblador de mensajes entrantes (reconstrucción completa antes de reproducir)
-    const yadahIncomingVoiceAssemblies = new Map();
-    const yadahCompletedVoiceMsgIds = new Set();
+    const yadahIncomingStreamSessions = new Map();
     const yadahWebReadyVoiceQueue = [];
     let yadahWebPlaybackBusy = false;
     let yadahWebActiveAudio = null;
     let yadahWebActiveAudioMsgId = null;
 
-    // Compatibilidad con buzones heredados
     let voicePlaybackQueue = [];
     let voicePlaybackBusy = false;
     let voicePlaybackUnlocked = false;
@@ -2271,6 +2268,51 @@
       }
     }
 
+    function startSingleSegmentRecorder() {
+      if (!yadahIsRecordingVoice || !yadahMediaStream) return;
+      const supportedMime = pickBestAudioMimeType();
+      const chunks = [];
+      const recorder = supportedMime
+        ? new MediaRecorder(yadahMediaStream, { mimeType: supportedMime, audioBitsPerSecond: 20000 })
+        : new MediaRecorder(yadahMediaStream);
+      yadahRecordingMimeType = recorder.mimeType || supportedMime || 'audio/webm;codecs=opus';
+      yadahActiveSegmentRecorder = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      recorder.onstop = async () => {
+        if (!chunks.length) return;
+        const segBlob = new Blob(chunks, { type: yadahRecordingMimeType });
+        if (segBlob.size < 250) return;
+
+        const seq = yadahOutgoingSegmentSeq++;
+        const msgId = yadahRecordingSessionId;
+        if (!msgId || yadahInterruptedSessions.has(msgId)) return;
+
+        try {
+          const buf = await segBlob.arrayBuffer();
+          const b64 = arrayBufferToBase64(buf);
+          yadahAllSessionSegments.push({ seq, blob: segBlob, dataUrl: `data:${yadahRecordingMimeType};base64,${b64}` });
+
+          if (mqttClient && mqttClient.connected) {
+            mqttClient.publish(TOPIC_VOICE_CHUNKS, JSON.stringify({
+              kind: 'segment',
+              msgId,
+              sender: currentUnit,
+              mimeType: yadahRecordingMimeType,
+              seq,
+              payload: b64,
+              timestamp: Date.now()
+            }), { qos: 0, retain: false });
+          }
+        } catch (e) {}
+      };
+
+      recorder.start();
+    }
+
     async function startVoiceNoteRecording() {
       if (yadahIsRecordingVoice || yadahShiftEnded) return;
 
@@ -2287,7 +2329,6 @@
         return;
       }
 
-      // Verificar bloqueo del canal (< 30s bloquea con aviso local; >= 30s permite interrumpir)
       if (yadahChannelLock && !isChannelLockExpired(yadahChannelLock) && yadahChannelLock.holder !== currentUnit) {
         const elapsedMs = Date.now() - Number(yadahChannelLock.startedAt || 0);
         if (elapsedMs < YADAH_CHANNEL_PREEMPT_MS) {
@@ -2326,7 +2367,6 @@
           }
         });
 
-        // Revalidar bloqueo del canal tras obtener permiso de micrófono
         if (yadahChannelLock && !isChannelLockExpired(yadahChannelLock) && yadahChannelLock.holder !== currentUnit) {
           const elapsedAfterMic = Date.now() - Number(yadahChannelLock.startedAt || 0);
           if (elapsedAfterMic < YADAH_CHANNEL_PREEMPT_MS) {
@@ -2337,18 +2377,12 @@
           }
         }
 
-        const supportedMime = pickBestAudioMimeType();
-        yadahRecordedChunks = [];
-        yadahMediaRecorder = supportedMime
-          ? new MediaRecorder(yadahMediaStream, { mimeType: supportedMime, audioBitsPerSecond: 24000 })
-          : new MediaRecorder(yadahMediaStream);
-        yadahRecordingMimeType = yadahMediaRecorder.mimeType || supportedMime || 'audio/webm;codecs=opus';
-
-        yadahRecordingSessionId = `msg_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
+        yadahRecordingSessionId = `stream_${Date.now()}_${Math.random().toString(16).slice(2, 10)}`;
         yadahRecordingStartedAt = Date.now();
+        yadahOutgoingSegmentSeq = 0;
+        yadahAllSessionSegments = [];
         yadahIsRecordingVoice = true;
 
-        // Adquirir bloqueo exclusivo del canal mientras se graba el mensaje
         yadahChannelLock = {
           holder: currentUnit,
           clientId: mqttClient.options?.clientId || '',
@@ -2382,23 +2416,35 @@
           }, true);
         }, YADAH_CHANNEL_HEARTBEAT_MS);
 
-        yadahMediaRecorder.ondataavailable = (event) => {
-          if (event.data && event.data.size > 0) {
-            yadahRecordedChunks.push(event.data);
-          }
-        };
+        mqttClient.publish(TOPIC_VOICE_CHUNKS, JSON.stringify({
+          kind: 'start',
+          msgId: yadahRecordingSessionId,
+          sender: currentUnit,
+          timestamp: yadahRecordingStartedAt
+        }), { qos: 0, retain: false });
 
-        yadahMediaRecorder.start(250);
+        // Arrancar primer segmento y rotar cada YADAH_SEGMENT_MS para envío progresivo
+        startSingleSegmentRecorder();
+        clearInterval(yadahSegmentLoopTimer);
+        yadahSegmentLoopTimer = setInterval(() => {
+          if (!yadahIsRecordingVoice) return;
+          const prev = yadahActiveSegmentRecorder;
+          startSingleSegmentRecorder();
+          if (prev && prev.state !== 'inactive') {
+            try { prev.stop(); } catch (e) {}
+          }
+        }, YADAH_SEGMENT_MS);
+
         playRadioOpenBeep();
         if (navigator.vibrate) navigator.vibrate(35);
 
         if (btnPtt) {
           btnPtt.classList.add('active');
-          btnPtt.innerHTML = '<span>⏹️</span> DETENER Y ENVIAR (00:00)';
+          btnPtt.innerHTML = '<span>⏹️</span> DETENER TRANSMISIÓN (00:00)';
         }
         if (channelStatus) {
           channelStatus.className = 'channel-status transmitting';
-          channelStatus.textContent = '● GRABANDO MENSAJE… TOCA DE NUEVO PARA ENVIAR';
+          channelStatus.textContent = '● TRANSMITIENDO EN TIEMPO CASI REAL…';
         }
 
         clearInterval(yadahRecordingTimer);
@@ -2406,7 +2452,7 @@
           if (!yadahIsRecordingVoice) return;
           const elapsed = Date.now() - yadahRecordingStartedAt;
           if (btnPtt) {
-            btnPtt.innerHTML = `<span>⏹️</span> DETENER Y ENVIAR (${formatRecDuration(elapsed)})`;
+            btnPtt.innerHTML = `<span>⏹️</span> DETENER TRANSMISIÓN (${formatRecDuration(elapsed)})`;
           }
           if (elapsed >= YADAH_MAX_RECORDING_MS) {
             void stopAndSendVoiceRecording(false);
@@ -2430,137 +2476,71 @@
     async function stopAndSendVoiceRecording(interrupted = false) {
       if (!yadahIsRecordingVoice) return;
       yadahIsRecordingVoice = false;
+      clearInterval(yadahSegmentLoopTimer);
+      yadahSegmentLoopTimer = null;
       clearInterval(yadahRecordingTimer);
       yadahRecordingTimer = null;
 
       const activeMsgId = yadahRecordingSessionId;
       const recordedMime = yadahRecordingMimeType;
-      const durationMs = Date.now() - yadahRecordingStartedAt;
-      yadahRecordingSessionId = '';
+      const lastRecorder = yadahActiveSegmentRecorder;
+      const stream = yadahMediaStream;
+      yadahActiveSegmentRecorder = null;
+      yadahMediaStream = null;
 
       resetRecordingButtonUI();
 
-      const recorder = yadahMediaRecorder;
-      const stream = yadahMediaStream;
-      yadahMediaRecorder = null;
-      yadahMediaStream = null;
+      // Cerrar y enviar el último segmento activo antes de emitir "end"
+      if (lastRecorder && lastRecorder.state !== 'inactive') {
+        await new Promise((resolve) => {
+          const origStop = lastRecorder.onstop;
+          lastRecorder.onstop = async (ev) => {
+            if (typeof origStop === 'function') await origStop(ev);
+            resolve();
+          };
+          try { lastRecorder.stop(); } catch (e) { resolve(); }
+        });
+      }
 
-      const audioBlob = await new Promise((resolve) => {
-        if (!recorder || recorder.state === 'inactive') {
-          resolve(new Blob(yadahRecordedChunks, { type: recordedMime }));
-          return;
-        }
-        recorder.onstop = () => {
-          resolve(new Blob(yadahRecordedChunks, { type: recordedMime }));
-        };
-        try {
-          recorder.stop();
-        } catch (e) {
-          resolve(new Blob(yadahRecordedChunks, { type: recordedMime }));
-        }
-      });
-
-      yadahRecordedChunks = [];
       if (stream) {
         stream.getTracks().forEach(t => t.stop());
       }
 
-      releaseChannelLock(activeMsgId, interrupted ? 'interrupted' : 'end');
-
-      if (interrupted) {
-        updateChannelStatusFromLock();
-        return;
-      }
-
-      if (!audioBlob || audioBlob.size < 400 || durationMs < 350) {
-        if (channelStatus) {
-          channelStatus.className = 'channel-status';
-          channelStatus.textContent = '● AUDIO MUY CORTO (NO ENVIADO)';
-        }
-        return;
-      }
-
-      playRadioRogerBeep();
-
-      try {
-        if (channelStatus) {
-          channelStatus.className = 'channel-status receiving';
-          channelStatus.textContent = '● ENVIANDO FRAGMENTOS DE AUDIO…';
-        }
-
-        const fullBuffer = await audioBlob.arrayBuffer();
-        const totalBytes = fullBuffer.byteLength;
-        const totalChunks = Math.max(1, Math.ceil(totalBytes / YADAH_CHUNK_SIZE_BYTES));
-        const chunkPayloads = [];
-
-        for (let seq = 0; seq < totalChunks; seq++) {
-          const start = seq * YADAH_CHUNK_SIZE_BYTES;
-          const end = Math.min(totalBytes, start + YADAH_CHUNK_SIZE_BYTES);
-          const sliceB64 = arrayBufferToBase64(fullBuffer.slice(start, end));
-          chunkPayloads.push(sliceB64);
-        }
-
-        // Guardar en caché temporal (25s) por si algún receptor pide reintento (NACK)
-        yadahOutgoingVoiceCache.set(activeMsgId, {
+      const totalSent = yadahOutgoingSegmentSeq;
+      if (mqttClient && mqttClient.connected && activeMsgId) {
+        mqttClient.publish(TOPIC_VOICE_CHUNKS, JSON.stringify({
+          kind: interrupted ? 'interrupt' : 'end',
           msgId: activeMsgId,
           sender: currentUnit,
           mimeType: recordedMime,
-          totalChunks,
-          chunks: chunkPayloads,
-          createdAt: Date.now()
-        });
-        setTimeout(() => {
-          yadahOutgoingVoiceCache.delete(activeMsgId);
-        }, 25000);
-
-        if (mqttClient && mqttClient.connected) {
-          for (let seq = 0; seq < totalChunks; seq++) {
-            mqttClient.publish(TOPIC_VOICE_CHUNKS, JSON.stringify({
-              kind: 'chunk',
-              msgId: activeMsgId,
-              sender: currentUnit,
-              mimeType: recordedMime,
-              seq,
-              totalChunks,
-              payload: chunkPayloads[seq],
-              timestamp: Date.now()
-            }), { qos: 1, retain: false });
-          }
-
-          mqttClient.publish(TOPIC_VOICE_CHUNKS, JSON.stringify({
-            kind: 'end',
-            msgId: activeMsgId,
-            sender: currentUnit,
-            mimeType: recordedMime,
-            totalChunks,
-            durationMs,
-            timestamp: Date.now()
-          }), { qos: 1, retain: false });
-        }
-
-        // Guardar también una copia local en el buzón para historial
-        const fullDataUrl = `data:${recordedMime};base64,${arrayBufferToBase64(fullBuffer)}`;
-        saveItemToStorage({
-          id: activeMsgId,
-          type: 'voice-note',
-          sender: currentUnit,
-          timestamp: Date.now(),
-          audioBase64: fullDataUrl,
-          mimeType: recordedMime,
-          direction: 'outgoing'
-        });
-        if (document.getElementById('history-modal')?.style.display === 'flex') {
-          renderHistory();
-        }
-
-        if (channelStatus) {
-          channelStatus.className = 'channel-status';
-          channelStatus.textContent = `● AUDIO ENVIADO (${totalChunks} ${totalChunks === 1 ? 'fragmento' : 'fragmentos'})`;
-        }
-      } catch (err) {
-        console.error('Error al fragmentar y enviar nota de voz:', err);
-        updateChannelStatusFromLock();
+          totalSegments: totalSent,
+          timestamp: Date.now()
+        }), { qos: 1, retain: false });
       }
+
+      yadahRecordingSessionId = '';
+      releaseChannelLock(activeMsgId, interrupted ? 'interrupted' : 'end');
+
+      if (!interrupted) {
+        playRadioRogerBeep();
+        // Guardar en historial el primer segmento / nota para referencia en buzón
+        if (yadahAllSessionSegments.length > 0) {
+          saveItemToStorage({
+            id: activeMsgId,
+            type: 'voice-note',
+            sender: currentUnit,
+            timestamp: Date.now(),
+            audioBase64: yadahAllSessionSegments[0].dataUrl,
+            mimeType: recordedMime,
+            direction: 'outgoing'
+          });
+          if (document.getElementById('history-modal')?.style.display === 'flex') {
+            renderHistory();
+          }
+        }
+      }
+      yadahAllSessionSegments = [];
+      updateChannelStatusFromLock();
     }
 
     function receiveVoiceChunkPacket(packet) {
@@ -2570,33 +2550,6 @@
       const msgId = String(packet.msgId || '');
       const sender = String(packet.sender || 'Móvil');
 
-      // 1. Si alguien pide reenvío (NACK) de un mensaje que nosotros enviamos:
-      if (kind === 'nack') {
-        const cached = yadahOutgoingVoiceCache.get(msgId);
-        if (!cached || !mqttClient || !mqttClient.connected) return;
-        const missingList = Array.isArray(packet.missing) ? packet.missing : [];
-        missingList.forEach((seq) => {
-          const idx = Number(seq);
-          if (Number.isInteger(idx) && idx >= 0 && idx < cached.totalChunks) {
-            mqttClient.publish(TOPIC_VOICE_CHUNKS, JSON.stringify({
-              kind: 'chunk',
-              msgId: cached.msgId,
-              sender: cached.sender,
-              mimeType: cached.mimeType,
-              seq: idx,
-              totalChunks: cached.totalChunks,
-              payload: cached.chunks[idx],
-              timestamp: Date.now()
-            }), { qos: 1, retain: false });
-          }
-        });
-        return;
-      }
-
-      if (kind === 'ack') {
-        return;
-      }
-
       if (sender === currentUnit) return;
 
       if (kind === 'interrupt') {
@@ -2604,151 +2557,98 @@
         return;
       }
 
-      if (yadahCompletedVoiceMsgIds.has(msgId) || yadahInterruptedSessions.has(msgId)) {
-        return;
-      }
+      if (yadahInterruptedSessions.has(msgId)) return;
+      if (kind !== 'segment' && kind !== 'end' && kind !== 'start') return;
 
-      if (kind !== 'chunk' && kind !== 'end') return;
-
-      let assembly = yadahIncomingVoiceAssemblies.get(msgId);
-      if (!assembly) {
-        assembly = {
+      let stream = yadahIncomingStreamSessions.get(msgId);
+      if (!stream) {
+        stream = {
           msgId,
           sender,
           mimeType: packet.mimeType || 'audio/webm;codecs=opus',
-          totalChunks: -1,
-          endReceived: false,
-          nackAttempts: 0,
-          chunks: new Map(),
-          lastChunkAt: Date.now()
+          nextExpectedSeq: 0,
+          finalEndSeq: -1,
+          ended: false,
+          savedToInbox: false,
+          segments: new Map(),
+          lastPacketAt: Date.now()
         };
-        yadahIncomingVoiceAssemblies.set(msgId, assembly);
+        yadahIncomingStreamSessions.set(msgId, stream);
       } else {
-        if (sender) assembly.sender = sender;
-        if (packet.mimeType) assembly.mimeType = packet.mimeType;
+        if (sender) stream.sender = sender;
+        if (packet.mimeType) stream.mimeType = packet.mimeType;
       }
-      assembly.lastChunkAt = Date.now();
+      stream.lastPacketAt = Date.now();
 
-      const total = Number(packet.totalChunks);
-      if (Number.isInteger(total) && total > 0) {
-        assembly.totalChunks = total;
-      }
+      if (kind === 'start') return;
 
-      if (kind === 'chunk') {
+      if (kind === 'segment') {
         const seq = Number(packet.seq);
-        if (Number.isInteger(seq) && seq >= 0 && typeof packet.payload === 'string' && packet.payload.length > 0) {
-          assembly.chunks.set(seq, packet.payload);
+        if (Number.isInteger(seq) && seq >= stream.nextExpectedSeq && typeof packet.payload === 'string' && packet.payload.length > 0) {
+          stream.segments.set(seq, packet.payload);
         }
       } else if (kind === 'end') {
-        assembly.endReceived = true;
+        stream.ended = true;
+        stream.finalEndSeq = Number.isInteger(Number(packet.totalSegments)) ? Number(packet.totalSegments) : stream.nextExpectedSeq;
       }
 
-      tryReassembleIncomingVoice(assembly);
+      flushContiguousStreamSegments(stream);
     }
 
-    function tryReassembleIncomingVoice(assembly) {
-      if (!assembly || assembly.totalChunks <= 0) return;
+    function flushContiguousStreamSegments(stream) {
+      if (!stream) return;
 
-      if (assembly.chunks.size === assembly.totalChunks) {
-        for (let i = 0; i < assembly.totalChunks; i++) {
-          if (!assembly.chunks.has(i)) {
-            requestMissingVoiceChunks(assembly);
-            return;
+      if (!stream.segments.has(stream.nextExpectedSeq) && stream.segments.size > 0) {
+        const smallest = Math.min(...stream.segments.keys());
+        if (smallest > stream.nextExpectedSeq && (stream.ended || stream.segments.size >= 2)) {
+          stream.nextExpectedSeq = smallest;
+        }
+      }
+
+      while (stream.segments.has(stream.nextExpectedSeq)) {
+        const seq = stream.nextExpectedSeq;
+        const b64 = stream.segments.get(seq);
+        stream.segments.delete(seq);
+        stream.nextExpectedSeq++;
+
+        const dataUrl = `data:${stream.mimeType};base64,${b64}`;
+
+        if (!stream.savedToInbox) {
+          stream.savedToInbox = true;
+          saveItemToStorage({
+            id: stream.msgId,
+            type: 'voice-note',
+            sender: stream.sender,
+            timestamp: Date.now(),
+            audioBase64: dataUrl,
+            mimeType: stream.mimeType,
+            direction: 'incoming'
+          });
+          const modal = document.getElementById('history-modal');
+          if (modal && modal.style.display === 'flex') {
+            renderHistory();
+          } else {
+            setMissedRadioMessages(getMissedRadioMessages() + 1);
           }
-        }
-
-        // Reconstruir los bytes binarios originales a partir de cada fragmento Base64 ordenado
-        const byteArrays = [];
-        let totalLen = 0;
-        for (let i = 0; i < assembly.totalChunks; i++) {
-          const bin = atob(assembly.chunks.get(i));
-          const arr = new Uint8Array(bin.length);
-          for (let j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
-          byteArrays.push(arr);
-          totalLen += arr.length;
-        }
-        const merged = new Uint8Array(totalLen);
-        let offset = 0;
-        for (const arr of byteArrays) {
-          merged.set(arr, offset);
-          offset += arr.length;
-        }
-
-        const fullDataUrl = `data:${assembly.mimeType};base64,${arrayBufferToBase64(merged.buffer)}`;
-
-        yadahIncomingVoiceAssemblies.delete(assembly.msgId);
-        if (yadahCompletedVoiceMsgIds.size > 80) yadahCompletedVoiceMsgIds.clear();
-        yadahCompletedVoiceMsgIds.add(assembly.msgId);
-
-        // Enviar ACK al emisor
-        if (mqttClient && mqttClient.connected) {
-          mqttClient.publish(TOPIC_VOICE_CHUNKS, JSON.stringify({
-            kind: 'ack',
-            msgId: assembly.msgId,
-            sender: currentUnit,
-            target: assembly.sender,
-            timestamp: Date.now()
-          }), { qos: 0, retain: false });
-        }
-
-        // Guardar en historial/buzón en todos los dispositivos
-        saveItemToStorage({
-          id: assembly.msgId,
-          type: 'voice-note',
-          sender: assembly.sender,
-          timestamp: Date.now(),
-          audioBase64: fullDataUrl,
-          mimeType: assembly.mimeType,
-          direction: 'incoming'
-        });
-        const modal = document.getElementById('history-modal');
-        if (modal && modal.style.display === 'flex') {
-          renderHistory();
-        } else {
-          setMissedRadioMessages(getMissedRadioMessages() + 1);
         }
 
         // REGLA ESTRICTA ANTI-ECO:
-        // Si es teléfono Android conductor, el servicio nativo (MediaPlayer en RadioForegroundService)
-        // es el ÚNICO reproductor. El WebView NO reproduce el audio.
-        if (isNativeAndroidDriver() || yadahAudioMuted) {
-          return;
+        // En Android conductor, el servicio nativo (MediaPlayer en RadioForegroundService)
+        // es el ÚNICO reproductor. El WebView no reproduce nada.
+        if (!isNativeAndroidDriver() && !yadahAudioMuted) {
+          yadahWebReadyVoiceQueue.push({
+            msgId: stream.msgId,
+            sender: stream.sender,
+            dataUrl
+          });
+          processWebReadyVoiceQueue();
         }
-
-        // En Modulador / Admin Pro / PC se reproduce una sola vez mediante cola secuencial
-        yadahWebReadyVoiceQueue.push({
-          msgId: assembly.msgId,
-          sender: assembly.sender,
-          dataUrl: fullDataUrl
-        });
-        processWebReadyVoiceQueue();
-      } else if (assembly.endReceived) {
-        const targetId = assembly.msgId;
-        setTimeout(() => {
-          const pending = yadahIncomingVoiceAssemblies.get(targetId);
-          if (pending && !yadahCompletedVoiceMsgIds.has(targetId)) {
-            requestMissingVoiceChunks(pending);
-          }
-        }, 350);
       }
-    }
 
-    function requestMissingVoiceChunks(assembly) {
-      if (!assembly || assembly.totalChunks <= 0 || assembly.nackAttempts >= 3) return;
-      assembly.nackAttempts++;
-      const missing = [];
-      for (let i = 0; i < assembly.totalChunks; i++) {
-        if (!assembly.chunks.has(i)) missing.push(i);
+      if (stream.ended && stream.segments.size === 0
+          && (stream.finalEndSeq < 0 || stream.nextExpectedSeq >= stream.finalEndSeq)) {
+        yadahIncomingStreamSessions.delete(stream.msgId);
       }
-      if (!missing.length || !mqttClient || !mqttClient.connected) return;
-      mqttClient.publish(TOPIC_VOICE_CHUNKS, JSON.stringify({
-        kind: 'nack',
-        msgId: assembly.msgId,
-        sender: currentUnit,
-        target: assembly.sender,
-        missing,
-        timestamp: Date.now()
-      }), { qos: 1, retain: false });
     }
 
     function processWebReadyVoiceQueue() {
