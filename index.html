@@ -534,7 +534,7 @@
         renderCareersUI();
     }
     function speakCareerText(text) {
-        if (window.YadahAndroid) return; // En Android habla RadioForegroundService (segundo plano incluido)
+        if (window.YadahAndroid) return;
         try {
             if (!('speechSynthesis' in window) || !text) return;
             window.speechSynthesis.cancel();
@@ -679,9 +679,12 @@
         closeCareerModal();
     });
 
-    // === RADIO PTT EN VIVO POR CLIPS (450 ms) ===
+    // === RADIO PTT EN VIVO POR CLIPS INDEPENDIENTES (650 ms) ===
     let simpleRecorder = null;
     let simpleStream = null;
+    let pttActive = false;
+    let pttLoopTimer = null;
+    let chosenMime = '';
     const voiceQueue = [];
     let isPlayingVoice = false;
 
@@ -689,6 +692,7 @@
         voiceQueue.push(clip);
         if (!isPlayingVoice) playNextVoiceClip();
     }
+
     function playNextVoiceClip() {
         if (!voiceQueue.length) {
             isPlayingVoice = false;
@@ -706,50 +710,88 @@
         audio.play().catch(playNextVoiceClip);
     }
 
+    function publishVoiceBlob(blob) {
+        if (!blob || blob.size < 200 || !mqttClient.connected) return;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const b64 = (reader.result || '').toString().split(',')[1] || '';
+            if (b64 && mqttClient.connected) {
+                mqttClient.publish(TOPIC_VOICE_CLIP, JSON.stringify({
+                    sender: currentUnit,
+                    mime: blob.type || chosenMime || 'audio/webm',
+                    audio: b64
+                }));
+            }
+        };
+        reader.readAsDataURL(blob);
+    }
+
+    function recordOneValidClip() {
+        if (!pttActive || !simpleStream) return;
+        try {
+            const rec = chosenMime
+                ? new MediaRecorder(simpleStream, { mimeType: chosenMime })
+                : new MediaRecorder(simpleStream);
+            const chunks = [];
+            rec.ondataavailable = (ev) => {
+                if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+            };
+            rec.onstop = () => {
+                if (chunks.length) {
+                    const fullBlob = new Blob(chunks, { type: rec.mimeType || chosenMime || 'audio/webm' });
+                    publishVoiceBlob(fullBlob);
+                }
+                if (pttActive && simpleStream) {
+                    recordOneValidClip();
+                }
+            };
+            simpleRecorder = rec;
+            rec.start();
+            clearTimeout(pttLoopTimer);
+            pttLoopTimer = setTimeout(() => {
+                if (rec.state !== 'inactive') {
+                    try { rec.stop(); } catch (_) {}
+                }
+            }, 650);
+        } catch (_) {
+            stopPTT();
+        }
+    }
+
     async function startPTT() {
-        if (!currentUnit) return;
+        if (!currentUnit || pttActive) return;
         if (!mqttClient.connected) {
             channelStatus.textContent = '⚠ Sin conexión al servidor MQTT';
             return;
         }
         try {
             simpleStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            chosenMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
                 ? 'audio/webm;codecs=opus'
-                : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
-            simpleRecorder = mime ? new MediaRecorder(simpleStream, { mimeType: mime }) : new MediaRecorder(simpleStream);
-            simpleRecorder.ondataavailable = (ev) => {
-                if (ev.data && ev.data.size > 0) {
-                    const reader = new FileReader();
-                    reader.onloadend = () => {
-                        const b64 = (reader.result || '').toString().split(',')[1] || '';
-                        if (b64 && mqttClient.connected) {
-                            mqttClient.publish(TOPIC_VOICE_CLIP, JSON.stringify({
-                                sender: currentUnit,
-                                mime: ev.data.type || 'audio/webm',
-                                audio: b64
-                            }));
-                        }
-                    };
-                    reader.readAsDataURL(ev.data);
-                }
-            };
-            simpleRecorder.start(450);
+                : (MediaRecorder.isTypeSupported('audio/webm')
+                    ? 'audio/webm'
+                    : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : ''));
+            pttActive = true;
             btnPtt.classList.add('active');
             channelStatus.textContent = '● TRANSMITIENDO EN VIVO...';
             channelStatus.className = 'channel-status transmitting';
+            recordOneValidClip();
         } catch (err) {
             channelStatus.textContent = '⚠ Permiso de micrófono requerido';
         }
     }
 
     function stopPTT() {
+        if (!pttActive && !simpleStream) return;
+        pttActive = false;
+        clearTimeout(pttLoopTimer);
         if (simpleRecorder && simpleRecorder.state !== 'inactive') {
             try { simpleRecorder.stop(); } catch (_) {}
         }
         if (simpleStream) {
-            simpleStream.getTracks().forEach(t => t.stop());
+            const st = simpleStream;
             simpleStream = null;
+            setTimeout(() => st.getTracks().forEach(t => t.stop()), 150);
         }
         btnPtt.classList.remove('active');
         channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
