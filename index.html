@@ -588,6 +588,9 @@
             updateVehicleOnMap(label, data.lon, data.lat, data.heading || 0, data.speed || 0);
             refreshFleetSummaryAndList();
           } else if (topic === TOPIC_VOICE_CLIP && data && data.sender && data.audio) {
+            if (window.YadahAndroid && typeof window.YadahAndroid.isRadioConnected === 'function' && window.YadahAndroid.isRadioConnected()) {
+              return;
+            }
             if (data.sender !== currentUnit) {
               playSimpleVoiceClip(data.sender, data.audio, data.mime || 'audio/webm');
             }
@@ -894,10 +897,7 @@
           : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
         simpleRecorder = new MediaRecorder(simpleStream, { mimeType: mime, audioBitsPerSecond: 24000 });
         simpleRecorder.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) simpleChunks.push(ev.data);
-        };
-        simpleRecorder.onstop = () => {
-          const blob = new Blob(simpleChunks, { type: mime });
+          if (!ev.data || ev.data.size === 0) return;
           const reader = new FileReader();
           reader.onloadend = () => {
             const res = String(reader.result || '');
@@ -908,13 +908,15 @@
                 mime,
                 audio: b64,
                 ts: Date.now()
-              }), { qos: 1 });
+              }), { qos: 0 });
             }
           };
-          reader.readAsDataURL(blob);
+          reader.readAsDataURL(ev.data);
+        };
+        simpleRecorder.onstop = () => {
           if (simpleStream) { simpleStream.getTracks().forEach(t => t.stop()); simpleStream = null; }
         };
-        simpleRecorder.start();
+        simpleRecorder.start(450);
         isSimpleTalking = true;
         if (btnPtt) btnPtt.classList.add('active');
         if (channelStatus) {
