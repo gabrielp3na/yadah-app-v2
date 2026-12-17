@@ -23,7 +23,7 @@
         #phone-clock{display:inline-flex;align-items:center;justify-content:center;margin-left:3px;padding:4px 6px;border-radius:7px;background:rgba(148,163,184,.10);border:1px solid rgba(148,163,184,.18);color:#dbeafe;font-size:.70rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
         .header-actions{display:flex;gap:5px;align-items:center}
         .btn-header{background:rgba(20,34,52,.88);border:1px solid rgba(148,163,184,.18);color:#dbeafe;min-width:43px;height:43px;padding:5px 9px;border-radius:12px;font-size:0.72rem;font-weight:600;cursor:pointer;white-space:nowrap}
-        #gps-lock-banner{background:#dc2626;color:#ffffff;padding:6px 12px;font-size:0.75rem;font-weight:700;display:none;align-items:center;justify-content:space-between;z-index:2200}
+        #gps-lock-banner{background:#dc2626;color:#ffffff;padding:calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;font-size:0.75rem;font-weight:700;display:none;align-items:center;justify-content:space-between;z-index:2200}
         #fleet-summary-bar{background:#0f172a;border-bottom:1px solid #334155;padding:6px 12px;display:none;justify-content:space-between;align-items:center;font-size:0.75rem;cursor:pointer;z-index:999}
         .badge-stat{padding:2px 6px;border-radius:4px;font-weight:bold}
         .badge-stat.online{background:rgba(56,189,248,0.2);color:#38bdf8}
@@ -544,7 +544,6 @@
         renderGeofences();
     });
 
-    // === CARRERAS ===
     const CAREERS_KEY = 'yadah_careers_v2';
     const announcedCareerIds = new Set();
     const announcedAcceptIds = new Set();
@@ -710,7 +709,6 @@
         closeCareerModal();
     });
 
-    // === RADIO WEBRTC EN TIEMPO REAL (AUDIO CONTINUO, SIN FRAGMENTOS) ===
     function unlockRadioAudio() {
         const mainSpeaker = document.getElementById('radio-speaker');
         if (mainSpeaker) {
