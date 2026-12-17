@@ -628,12 +628,26 @@
     function isNativeAndroidDriver() {
       try {
         if (!window.YadahAndroid) return false;
-        const activeUnit = (typeof currentUnit !== 'undefined' && currentUnit !== null)
-          ? String(currentUnit).trim()
-          : String(localStorage.getItem('yadah_terminal_id') || '').trim();
+
+        // Si currentUnit todavía está vacío durante la inicialización,
+        // consultar también la unidad persistida en el dispositivo.
+        const activeUnit = String(
+          (typeof currentUnit !== 'undefined' && currentUnit !== null ? currentUnit : '') ||
+          localStorage.getItem('yadah_terminal_id') || ''
+        ).trim();
+
         if (!activeUnit) return false;
-        const nonDriverRoles = ['Modulador', 'Administrador Pro', 'Clientes', 'Sin unidad'];
-        return !nonDriverRoles.some(role => role.toLowerCase() === activeUnit.toLowerCase());
+
+        const nonDriverRoles = [
+          'Modulador',
+          'Administrador Pro',
+          'Clientes',
+          'Sin unidad'
+        ];
+
+        return !nonDriverRoles.some(
+          role => role.toLowerCase() === activeUnit.toLowerCase()
+        );
       } catch (e) {
         return false;
       }
