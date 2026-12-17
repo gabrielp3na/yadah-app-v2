@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>YadahApp — Radio Flota 3D</title>
+    <title>YadahApp — Radio Flota 3D (WebRTC)</title>
     <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
     <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -29,7 +29,6 @@
         .badge-stat.online{background:rgba(56,189,248,0.2);color:#38bdf8}
         .badge-stat.stopped{background:rgba(245,158,11,0.2);color:#f59e0b}
         .badge-stat.offline{background:rgba(148,163,184,0.2);color:#94a3b8}
-        .badge-stat.at-base{background:rgba(56,189,248,0.2);color:#38bdf8}
         #fleet-list-drawer{position:fixed;top:0;left:0;width:320px;height:100vh;height:100dvh;background:#111827;border-right:2px solid #38bdf8;z-index:3500;display:none;flex-direction:column;box-shadow:4px 0 20px rgba(0,0,0,0.8)}
         .drawer-header{padding:14px;background:#030712;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;align-items:center;color:#38bdf8;font-weight:800;font-size:0.95rem}
         .fleet-items-container{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
@@ -64,6 +63,9 @@
         #yadah-career-tab .yc-tab-count{min-width:20px;height:20px;border-radius:999px;background:#f59e0b;color:#05070b;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:900}
         .yc-card{background:rgba(3,7,18,.96);border:1px solid #38bdf8;border-radius:11px;padding:9px 10px;color:#e2e8f0;font-size:0.78rem}
         .yc-card button{margin-top:7px;width:100%;border:0;border-radius:7px;padding:8px;font-weight:900;cursor:pointer;background:#0284c7;color:#fff}
+        #yadah-career-fab{position:fixed;right:12px;bottom:140px;z-index:2600;display:flex;flex-direction:column;gap:6px}
+        .yc-btn{border:1px solid #38bdf8;background:rgba(7,17,31,.92);color:#e2e8f0;padding:8px 10px;border-radius:10px;font-size:0.75rem;font-weight:800;cursor:pointer}
+        .yc-btn.primary{background:#0284c7;color:#fff;border-color:#7dd3fc}
         #yadah-career-modal{position:fixed;inset:0;z-index:3900;background:rgba(0,0,0,.72);display:none;align-items:flex-end;justify-content:center}
         .yc-modal-card{width:min(520px,100%);background:#111827;border-top:2px solid #38bdf8;border-radius:16px 16px 0 0;padding:16px}
         .yc-input{width:100%;padding:11px 12px;background:#030712;color:#fff;border:1px solid #334155;border-radius:8px}
@@ -82,6 +84,8 @@
     </style>
 </head>
 <body>
+
+<audio id="radio-speaker" autoplay playsinline style="display:none;"></audio>
 
 <div id="login-screen">
     <div class="login-header">
@@ -131,7 +135,6 @@
 <div id="fleet-summary-bar" onclick="toggleFleetDrawer(true)">
     <span>🏢 <b>Supervisión Flota:</b></span>
     <span class="badge-stat online" id="stat-online">0 En línea</span>
-    <span class="badge-stat at-base" id="stat-base">0 En Base</span>
     <span class="badge-stat stopped" id="stat-stopped">0 Detenidos</span>
     <span class="badge-stat offline" id="stat-offline">14 Apagados</span>
 </div>
@@ -198,7 +201,7 @@
         <span>Vel: <b class="status-active" id="lbl-speed">0 km/h</b></span>
         <span>Rumbo: <b class="status-active" id="lbl-heading">0°</b></span>
     </div>
-    <div class="channel-status" id="channel-status">● LISTO PARA RECIBIR AUDIOS</div>
+    <div class="channel-status" id="channel-status">● CANAL LIBRE</div>
     <button class="btn-ptt" id="btn-ptt"><span>🎙️</span> MANTENER PARA HABLAR</button>
 </div>
 
@@ -206,11 +209,28 @@
     const BROKER_URI = 'wss://broker.emqx.io:8084/mqtt';
     const TOPIC_GPS = 'yadah/radio/flota/gps';
     const TOPIC_STATUS = 'yadah/radio/flota/status';
-    const TOPIC_VOICE_CLIP = 'yadah/radio/flota/voice_clip_v2';
     const TOPIC_CAREERS = 'yadah/radio/flota/careers_v1';
+    const RADIO_SIGNAL_TOPIC = 'yadah/radio/webrtc/signaling/v10';
+    const ROOM_NAME = 'yadah-radio-flota-3d';
+    const STUN_SERVERS = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+    ];
 
     let currentUnit = localStorage.getItem('yadah_terminal_id') || '';
     const isModulator = () => currentUnit === 'Modulador' || currentUnit === 'Administrador Pro';
+
+    let deviceId = `${currentUnit || 'guest'}_${Math.random().toString(16).slice(2, 10)}_${Date.now().toString(16)}`;
+    let radioLocalStream = null;
+    let radioLocalTrack = null;
+    let radioTalking = false;
+    let radioButtonPressed = false;
+    let radioTalkSession = 0;
+    let radioInitialized = false;
+    let radioDiscoveryTimer = null;
+    let radioDiscoveryAttempts = 0;
+    const radioPeers = new Map();
+    const radioCandidateQueues = new Map();
 
     const loginScreen = document.getElementById('login-screen');
     const lblUnit = document.getElementById('lbl-unit');
@@ -300,14 +320,20 @@
     });
 
     mqttClient.on('connect', () => {
-        mqttClient.subscribe([TOPIC_GPS, TOPIC_STATUS, TOPIC_VOICE_CLIP, TOPIC_CAREERS]);
+        mqttClient.subscribe([TOPIC_GPS, TOPIC_STATUS, TOPIC_CAREERS, RADIO_SIGNAL_TOPIC]);
         if (currentUnit) {
             mqttClient.publish(TOPIC_STATUS, JSON.stringify({ unit: currentUnit, status: 'online' }), { qos: 1, retain: true });
         }
+        radioInitialized = false;
+        initializeRadio();
     });
 
     mqttClient.on('message', (topic, message) => {
         try {
+            if (topic === RADIO_SIGNAL_TOPIC) {
+                receiveRadioSignal(message);
+                return;
+            }
             const data = JSON.parse(message.toString());
             if (topic === TOPIC_GPS && data.unit) {
                 updateVehicleOnMap(data.unit, data.lon, data.lat, data.heading || 0, data.speed || 0);
@@ -325,8 +351,6 @@
                 updateFleetCounters();
             } else if (topic === TOPIC_CAREERS) {
                 handleIncomingCareerMessage(data);
-            } else if (topic === TOPIC_VOICE_CLIP && data.sender && data.sender !== currentUnit && data.audio) {
-                if (!window.YadahAndroid) enqueueVoiceClip(data);
             }
         } catch (_) {}
     });
@@ -373,12 +397,16 @@
 
     function solicitarAccesoPerfil(unitName) {
         currentUnit = unitName;
+        deviceId = `${currentUnit}_${Math.random().toString(16).slice(2, 10)}_${Date.now().toString(16)}`;
+        radioInitialized = false;
         localStorage.setItem('yadah_terminal_id', unitName);
         applyLoggedInUI();
         if (window.YadahAndroid && typeof window.YadahAndroid.setTrackingUnit === 'function') {
             window.YadahAndroid.setTrackingUnit(unitName);
         }
         startYadahGpsTracking();
+        initializeRadio();
+        unlockRadioAudio();
     }
 
     function applyLoggedInUI() {
@@ -393,6 +421,9 @@
         if (mqttClient && mqttClient.connected && currentUnit) {
             mqttClient.publish(TOPIC_STATUS, JSON.stringify({ unit: currentUnit, status: 'offline' }), { qos: 1, retain: true });
         }
+        stopRadioDiscovery();
+        for (const pc of radioPeers.values()) { try { pc.close(); } catch (_) {} }
+        radioPeers.clear();
         currentUnit = '';
         localStorage.removeItem('yadah_terminal_id');
         if (window.YadahAndroid && typeof window.YadahAndroid.stopTracking === 'function') {
@@ -679,164 +710,224 @@
         closeCareerModal();
     });
 
-    // === RADIO PTT EN VIVO (1400 ms con traslape + doble búfer) ===
-    let simpleRecorder = null;
-    let simpleStream = null;
-    let pttActive = false;
-    let pttLoopTimer = null;
-    let chosenMime = '';
-    const voiceQueue = [];
-    let isPlayingVoice = false;
-    let preloadedAudio = null;
-    let preloadedClip = null;
-
-    function createAudioFromClip(clip) {
-        const audio = new Audio(`data:${clip.mime || 'audio/webm'};base64,${clip.audio}`);
-        audio.preload = 'auto';
-        return audio;
-    }
-
-    function preloadNextVoiceClip() {
-        if (preloadedAudio || !voiceQueue.length) return;
-        preloadedClip = voiceQueue.shift();
-        preloadedAudio = createAudioFromClip(preloadedClip);
-        try { preloadedAudio.load(); } catch (_) {}
-    }
-
-    function enqueueVoiceClip(clip) {
-        voiceQueue.push(clip);
-        if (!isPlayingVoice) {
-            playNextVoiceClip();
-        } else if (!preloadedAudio) {
-            preloadNextVoiceClip();
+    // === RADIO WEBRTC EN TIEMPO REAL (AUDIO CONTINUO, SIN FRAGMENTOS) ===
+    function unlockRadioAudio() {
+        const mainSpeaker = document.getElementById('radio-speaker');
+        if (mainSpeaker) {
+            try { mainSpeaker.muted = false; mainSpeaker.play().catch(() => {}); } catch (_) {}
         }
     }
 
-    function playNextVoiceClip() {
-        let clip = null;
-        let audio = null;
-
-        if (preloadedAudio && preloadedClip) {
-            audio = preloadedAudio;
-            clip = preloadedClip;
-            preloadedAudio = null;
-            preloadedClip = null;
-        } else if (voiceQueue.length) {
-            clip = voiceQueue.shift();
-            audio = createAudioFromClip(clip);
+    function stopRadioDiscovery() {
+        if (radioDiscoveryTimer) {
+            clearInterval(radioDiscoveryTimer);
+            radioDiscoveryTimer = null;
         }
-
-        if (!audio || !clip) {
-            isPlayingVoice = false;
-            channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
-            channelStatus.className = 'channel-status';
-            return;
-        }
-
-        isPlayingVoice = true;
-        channelStatus.textContent = `● RECIBIENDO: ${clip.sender}`;
-        channelStatus.className = 'channel-status receiving';
-
-        audio.onended = playNextVoiceClip;
-        audio.onerror = playNextVoiceClip;
-        audio.play().catch(playNextVoiceClip);
-
-        preloadNextVoiceClip();
+        radioDiscoveryAttempts = 0;
     }
 
-    function publishVoiceBlob(blob) {
-        if (!blob || blob.size < 200 || !mqttClient.connected) return;
-        const reader = new FileReader();
-        reader.onloadend = () => {
-            const b64 = (reader.result || '').toString().split(',')[1] || '';
-            if (b64 && mqttClient.connected) {
-                mqttClient.publish(TOPIC_VOICE_CLIP, JSON.stringify({
-                    sender: currentUnit,
-                    mime: blob.type || chosenMime || 'audio/webm',
-                    audio: b64
-                }));
+    function radioHasConnectedPeer() {
+        for (const pc of radioPeers.values()) {
+            if (pc && pc.connectionState === 'connected') return true;
+        }
+        return false;
+    }
+
+    function sendRadioSignal(data) {
+        if (!mqttClient || !mqttClient.connected || !currentUnit) return;
+        mqttClient.publish(RADIO_SIGNAL_TOPIC, JSON.stringify({
+            room: ROOM_NAME,
+            sender: currentUnit,
+            deviceId,
+            timestamp: Date.now(),
+            ...data
+        }));
+    }
+
+    function startRadioDiscovery() {
+        if (!mqttClient || !mqttClient.connected || !currentUnit) return;
+        stopRadioDiscovery();
+        const announce = () => {
+            if (!mqttClient || !mqttClient.connected || !currentUnit) return stopRadioDiscovery();
+            if (radioHasConnectedPeer() || radioDiscoveryAttempts >= 8) return stopRadioDiscovery();
+            radioDiscoveryAttempts++;
+            sendRadioSignal({ type: 'hello' });
+        };
+        announce();
+        radioDiscoveryTimer = setInterval(announce, 1500);
+    }
+
+    function initializeRadio() {
+        if (radioInitialized || !mqttClient || !mqttClient.connected || !currentUnit) return;
+        radioInitialized = true;
+        mqttClient.subscribe(RADIO_SIGNAL_TOPIC);
+        startRadioDiscovery();
+    }
+
+    async function getRadioMicrophone() {
+        if (radioLocalTrack && radioLocalTrack.readyState === 'live') {
+            radioLocalTrack.enabled = true;
+            return true;
+        }
+        try {
+            radioLocalStream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+            });
+            radioLocalTrack = radioLocalStream.getAudioTracks()[0] || null;
+            if (!radioLocalTrack) return false;
+            radioLocalTrack.enabled = true;
+            await attachRadioTrackToPeers();
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    async function attachRadioTrackToPeers() {
+        if (!radioLocalTrack || radioLocalTrack.readyState !== 'live' || !radioLocalStream) return false;
+        for (const [peerId, pc] of radioPeers.entries()) {
+            try {
+                let sender = pc.getSenders().find(s => s && s.track && s.track.kind === 'audio');
+                if (!sender && typeof pc.getTransceivers === 'function') {
+                    const tr = pc.getTransceivers().find(t => t && t.sender && t.sender.kind === 'audio');
+                    sender = tr ? tr.sender : null;
+                }
+                if (!sender) sender = pc.addTrack(radioLocalTrack, radioLocalStream);
+                else if (sender.track !== radioLocalTrack) await sender.replaceTrack(radioLocalTrack);
+
+                if (pc.signalingState === 'stable' && pc.connectionState !== 'closed') {
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    sendRadioSignal({ type: 'renegotiate-offer', target: peerId, offer: pc.localDescription });
+                }
+            } catch (_) {}
+        }
+        return true;
+    }
+
+    function queueRadioCandidate(targetDevId, candidate) {
+        if (!radioCandidateQueues.has(targetDevId)) radioCandidateQueues.set(targetDevId, []);
+        radioCandidateQueues.get(targetDevId).push(candidate);
+    }
+
+    async function flushRadioCandidates(targetDevId, pc) {
+        const queue = radioCandidateQueues.get(targetDevId) || [];
+        radioCandidateQueues.delete(targetDevId);
+        for (const c of queue) {
+            try { await pc.addIceCandidate(c); } catch (_) {}
+        }
+    }
+
+    async function createRadioPeer(targetDevId) {
+        if (radioPeers.has(targetDevId)) return radioPeers.get(targetDevId);
+        const pc = new RTCPeerConnection({ iceServers: STUN_SERVERS });
+        radioPeers.set(targetDevId, pc);
+        try { pc.addTransceiver('audio', { direction: 'sendrecv' }); } catch (_) {}
+
+        pc.onicecandidate = (e) => {
+            if (e.candidate) sendRadioSignal({ type: 'candidate', target: targetDevId, candidate: e.candidate });
+        };
+
+        pc.ontrack = (e) => {
+            const stream = (e.streams && e.streams[0]) || (e.track ? new MediaStream([e.track]) : null);
+            if (!stream) return;
+            const mainSpeaker = document.getElementById('radio-speaker');
+            if (mainSpeaker) {
+                mainSpeaker.srcObject = stream;
+                mainSpeaker.muted = false;
+                mainSpeaker.volume = 1.0;
+                mainSpeaker.play().catch(() => {});
+            }
+            if (!radioTalking) {
+                channelStatus.className = 'channel-status receiving';
+                channelStatus.textContent = '▼ RADIO EN VIVO';
             }
         };
-        reader.readAsDataURL(blob);
+
+        pc.onconnectionstatechange = () => {
+            if (pc.connectionState === 'connected') return stopRadioDiscovery();
+            if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) {
+                const old = radioPeers.get(targetDevId);
+                if (old) { try { old.close(); } catch (_) {} radioPeers.delete(targetDevId); }
+                setTimeout(() => { if (mqttClient && mqttClient.connected && currentUnit) startRadioDiscovery(); }, 250);
+            }
+        };
+        return pc;
     }
 
-    function recordOneValidClip() {
-        if (!pttActive || !simpleStream) return;
+    async function receiveRadioSignal(message) {
         try {
-            const rec = chosenMime
-                ? new MediaRecorder(simpleStream, { mimeType: chosenMime })
-                : new MediaRecorder(simpleStream);
-            const chunks = [];
-            rec.ondataavailable = (ev) => {
-                if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-            };
-            rec.onstop = () => {
-                if (chunks.length) {
-                    const fullBlob = new Blob(chunks, { type: rec.mimeType || chosenMime || 'audio/webm' });
-                    publishVoiceBlob(fullBlob);
+            const data = JSON.parse(message.toString());
+            if (!data || data.room !== ROOM_NAME || data.deviceId === deviceId) return;
+            if (data.target && data.target !== deviceId) return;
+            const targetDevId = data.deviceId;
+            let pc = radioPeers.get(targetDevId);
+
+            if (data.type === 'hello' && deviceId < targetDevId) {
+                pc = await createRadioPeer(targetDevId);
+                if (pc.signalingState === 'stable') {
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    sendRadioSignal({ type: 'offer', target: targetDevId, offer: pc.localDescription });
                 }
-            };
-            simpleRecorder = rec;
-            rec.start();
-            clearTimeout(pttLoopTimer);
-            pttLoopTimer = setTimeout(() => {
-                if (pttActive && simpleStream) {
-                    recordOneValidClip();
+            } else if (data.type === 'offer' || data.type === 'renegotiate-offer') {
+                if (!pc) pc = await createRadioPeer(targetDevId);
+                if (pc.signalingState !== 'stable') return;
+                await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+                await flushRadioCandidates(targetDevId, pc);
+                const answer = await pc.createAnswer();
+                await pc.setLocalDescription(answer);
+                sendRadioSignal({ type: 'answer', target: targetDevId, answer: pc.localDescription });
+            } else if (data.type === 'answer' && pc && pc.signalingState === 'have-local-offer') {
+                await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+                await flushRadioCandidates(targetDevId, pc);
+            } else if (data.type === 'candidate') {
+                const candidate = new RTCIceCandidate(data.candidate);
+                if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+                    try { await pc.addIceCandidate(candidate); } catch (_) {}
+                } else {
+                    queueRadioCandidate(targetDevId, candidate);
                 }
-                setTimeout(() => {
-                    if (rec.state !== 'inactive') {
-                        try { rec.stop(); } catch (_) {}
-                    }
-                }, 120);
-            }, 1400);
-        } catch (_) {
-            stopPTT();
-        }
+            }
+        } catch (_) {}
     }
 
     async function startPTT() {
-        if (!currentUnit || pttActive) return;
-        if (!mqttClient.connected) {
-            channelStatus.textContent = '⚠ Sin conexión al servidor MQTT';
+        if (!currentUnit || radioTalking) return;
+        unlockRadioAudio();
+        radioButtonPressed = true;
+        const session = ++radioTalkSession;
+        const ok = await getRadioMicrophone();
+        if (!radioButtonPressed || session !== radioTalkSession) {
+            if (radioLocalTrack) radioLocalTrack.enabled = false;
             return;
         }
-        try {
-            simpleStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            chosenMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-                ? 'audio/webm;codecs=opus'
-                : (MediaRecorder.isTypeSupported('audio/webm')
-                    ? 'audio/webm'
-                    : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : ''));
-            pttActive = true;
-            btnPtt.classList.add('active');
-            channelStatus.textContent = '● TRANSMITIENDO EN VIVO...';
-            channelStatus.className = 'channel-status transmitting';
-            recordOneValidClip();
-        } catch (err) {
+        if (!ok || !radioLocalTrack) {
             channelStatus.textContent = '⚠ Permiso de micrófono requerido';
+            return;
         }
+        await attachRadioTrackToPeers();
+        radioLocalTrack.enabled = true;
+        radioTalking = true;
+        btnPtt.classList.add('active');
+        channelStatus.textContent = '● TRANSMITIENDO EN VIVO...';
+        channelStatus.className = 'channel-status transmitting';
     }
 
     function stopPTT() {
-        if (!pttActive && !simpleStream) return;
-        pttActive = false;
-        clearTimeout(pttLoopTimer);
-        if (simpleRecorder && simpleRecorder.state !== 'inactive') {
-            try { simpleRecorder.stop(); } catch (_) {}
-        }
-        if (simpleStream) {
-            const st = simpleStream;
-            simpleStream = null;
-            setTimeout(() => st.getTracks().forEach(t => t.stop()), 150);
-        }
+        radioButtonPressed = false;
+        radioTalkSession++;
+        if (radioLocalTrack) radioLocalTrack.enabled = false;
+        radioTalking = false;
         btnPtt.classList.remove('active');
-        channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
+        channelStatus.textContent = '● CANAL LIBRE';
         channelStatus.className = 'channel-status';
     }
 
     btnPtt.addEventListener('pointerdown', (e) => { e.preventDefault(); startPTT(); });
     window.addEventListener('pointerup', stopPTT);
     window.addEventListener('pointercancel', stopPTT);
+    window.addEventListener('pointerdown', unlockRadioAudio, { passive: true });
 
     if (currentUnit) {
         applyLoggedInUI();
