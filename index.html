@@ -679,7 +679,7 @@
         closeCareerModal();
     });
 
-    // === RADIO PTT EN VIVO POR CLIPS INDEPENDIENTES (650 ms) ===
+    // === RADIO PTT EN VIVO (1400 ms con traslape de 120 ms) ===
     let simpleRecorder = null;
     let simpleStream = null;
     let pttActive = false;
@@ -741,18 +741,20 @@
                     const fullBlob = new Blob(chunks, { type: rec.mimeType || chosenMime || 'audio/webm' });
                     publishVoiceBlob(fullBlob);
                 }
-                if (pttActive && simpleStream) {
-                    recordOneValidClip();
-                }
             };
             simpleRecorder = rec;
             rec.start();
             clearTimeout(pttLoopTimer);
             pttLoopTimer = setTimeout(() => {
-                if (rec.state !== 'inactive') {
-                    try { rec.stop(); } catch (_) {}
+                if (pttActive && simpleStream) {
+                    recordOneValidClip();
                 }
-            }, 650);
+                setTimeout(() => {
+                    if (rec.state !== 'inactive') {
+                        try { rec.stop(); } catch (_) {}
+                    }
+                }, 120);
+            }, 1400);
         } catch (_) {
             stopPTT();
         }
