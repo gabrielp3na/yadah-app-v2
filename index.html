@@ -460,16 +460,13 @@
     const lblHeading = document.getElementById('lbl-heading');
     const lblGpsStatus = document.getElementById('lbl-gps-status');
     const channelStatus = document.getElementById('channel-status');
-    const btnViewMode = document.getElementById('btn-view-mode');
     const btnViewTop = document.getElementById('btn-view-top');
     const btnThemeMode = document.getElementById('btn-theme-mode');
     const btnTrafficToggle = document.getElementById('btn-traffic-toggle');
     const btnSos = document.getElementById('btn-sos');
     const btnToggleFleet = document.getElementById('btn-toggle-fleet');
     const btnUnlockBase = document.getElementById('btn-unlock-base');
-    const btnFullscreen = document.getElementById('btn-fullscreen');
     const mapContainer = document.getElementById('map-container');
-    const vehicleHistoryCard = document.getElementById('vehicle-history-card');
     const navSearchBar = document.getElementById('nav-search-bar');
     const searchSuggestions = document.getElementById('search-suggestions');
     const navRouteInfo = document.getElementById('nav-route-info');
@@ -481,16 +478,16 @@
 
     let firstPersonMode = false, driverMapExploreMode = false;
     let isNightMode = localStorage.getItem('yadah_night_mode') === 'true';
-    let showTraffic = false, activeHistoryUnit = null, isSosActive = false, sirenInterval = null;
-    let activeSosCoords = null, pendingDestination = null, gpsPermissionGranted = false, searchTimeout = null;
-    let baseUnlocked = false, modulatorActiveAtBase = false, modulatorActivationTime = null;
+    let showTraffic = false, isSosActive = false;
+    let pendingDestination = null, gpsPermissionGranted = false, searchTimeout = null;
+    let baseUnlocked = false;
 
-    // Variables y tópicos MQTT / Mapa que faltaban
     const TOPIC_STATUS = 'yadah/radio/flota/status';
     const TOPIC_GPS = 'yadah/radio/flota/gps';
     const TOPIC_POI = 'yadah/radio/flota/poi';
     const TOPIC_ASSIGN = 'yadah/radio/flota/assign';
     const TOPIC_VOICE_CLIP = 'yadah/radio/flota/voice_clip_v2';
+    const TOPIC_CAREERS = 'yadah/radio/flota/careers_v1';
     let myLastCoords = null;
     let myHeading = 0;
     let mySpeed = 0;
@@ -547,6 +544,17 @@
       zoom: 16.5
     }) : null;
 
+    if (map) {
+      map.on('load', () => renderCustomPoiMarkers());
+      map.on('contextmenu', (e) => {
+        contextMenuCoords = e.lngLat;
+        const menu = document.getElementById('map-context-menu');
+        if (menu) menu.style.display = 'flex';
+        const btnAssign = document.getElementById('btn-ctx-assign');
+        if (btnAssign) btnAssign.style.display = isModulator() ? 'block' : 'none';
+      });
+    }
+
     const mqttClient = !trackingUnit
       ? mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
           clientId: 'yadah_web_' + Math.random().toString(16).substring(2, 10),
@@ -557,7 +565,7 @@
 
     if (mqttClient) {
       mqttClient.on('connect', () => {
-        mqttClient.subscribe([TOPIC_STATUS, TOPIC_GPS, TOPIC_POI, TOPIC_ASSIGN, TOPIC_VOICE_CLIP]);
+        mqttClient.subscribe([TOPIC_STATUS, TOPIC_GPS, TOPIC_POI, TOPIC_ASSIGN, TOPIC_VOICE_CLIP, TOPIC_CAREERS]);
         if (currentUnit && currentUnit !== 'Clientes') {
           mqttClient.publish(TOPIC_STATUS, JSON.stringify({ unit: currentUnit, status: 'online' }), { retain: true, qos: 1 });
         }
@@ -578,65 +586,308 @@
             };
             const label = data.unit === currentUnit ? `${data.unit} (Tú)` : data.unit;
             updateVehicleOnMap(label, data.lon, data.lat, data.heading || 0, data.speed || 0);
+            refreshFleetSummaryAndList();
           } else if (topic === TOPIC_VOICE_CLIP && data && data.sender && data.audio) {
             if (data.sender !== currentUnit) {
               playSimpleVoiceClip(data.sender, data.audio, data.mime || 'audio/webm');
             }
+          } else if (topic === TOPIC_POI && data && Array.isArray(data.pois)) {
+            localStorage.setItem('yadah_custom_pois', JSON.stringify(data.pois));
+            renderCustomPoiMarkers();
+          } else if (topic === TOPIC_CAREERS && data) {
+            handleIncomingCareerMessage(data);
           }
         } catch (e) {}
       });
     }
 
-    // === NUEVA LÓGICA DE RADIO (CLIPS LIMPIOS SIN ADPCM NI ECO) ===
-    let simpleRecorder = null;
-    let simpleStream = null;
-    let simpleChunks = [];
-    let isSimpleTalking = false;
-    const playedClipIds = new Set();
-    const audioQueue = [];
-    let isPlayingQueue = false;
+    // === RELOJ EN VIVO ===
+    function updatePhoneClock() {
+      const el = document.getElementById('phone-clock');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = now.toLocaleTimeString('es-SV', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+    updatePhoneClock();
+    setInterval(updatePhoneClock, 15000);
 
-    function playSimpleVoiceClip(sender, base64Audio, mime) {
-      const clipKey = `${sender}:${base64Audio.slice(0, 32)}:${base64Audio.length}`;
-      if (playedClipIds.has(clipKey)) return;
-      playedClipIds.add(clipKey);
-      if (playedClipIds.size > 100) {
-        const first = playedClipIds.values().next().value;
-        playedClipIds.delete(first);
-      }
-      audioQueue.push({ sender, base64Audio, mime });
-      processAudioQueue();
+    // === MENÚ DE OPCIONES (☰), MODO NOCHE Y TRÁFICO ===
+    const btnMapOptions = document.getElementById('btn-map-options');
+    const mapOptionsMenu = document.getElementById('map-options-menu');
+    if (btnMapOptions && mapOptionsMenu) {
+      btnMapOptions.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = mapOptionsMenu.classList.toggle('open');
+        btnMapOptions.classList.toggle('active', isOpen);
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#map-options-wrapper')) closeMapOptions();
+      });
     }
 
-    function processAudioQueue() {
-      if (isPlayingQueue || audioQueue.length === 0) return;
-      isPlayingQueue = true;
-      const item = audioQueue.shift();
+    function applyNightMode() {
+      if (mapContainer) mapContainer.classList.toggle('map-night-mode', isNightMode);
+      if (btnThemeMode) btnThemeMode.classList.toggle('active', isNightMode);
+    }
+    applyNightMode();
+    if (btnThemeMode) {
+      btnThemeMode.addEventListener('click', () => {
+        isNightMode = !isNightMode;
+        localStorage.setItem('yadah_night_mode', String(isNightMode));
+        applyNightMode();
+        closeMapOptions();
+      });
+    }
+
+    if (btnTrafficToggle) {
+      btnTrafficToggle.addEventListener('click', () => {
+        showTraffic = !showTraffic;
+        btnTrafficToggle.classList.toggle('active', showTraffic);
+        if (map && map.getSource('google-base')) {
+          const lyrs = showTraffic ? 'm,traffic' : 'm';
+          map.getSource('google-base').setTiles([`https://mt0.google.com/vt/lyrs=${lyrs}&x={x}&y={y}&z={z}`]);
+        }
+        closeMapOptions();
+      });
+    }
+
+    // === RESUMEN Y LISTA DE FLOTA ===
+    function refreshFleetSummaryAndList() {
+      const now = Date.now();
+      let online = 0, stopped = 0, offline = 0, atBase = 0;
+      const listEl = document.getElementById('fleet-items-list');
+      let html = '';
+      ALL_UNITS.forEach(u => {
+        const st = fleetStatusMap[u] || { state: 'offline', lastSeen: 0, speed: 0 };
+        const fresh = st.lastSeen && (now - st.lastSeen) < 60000;
+        let label = 'Apagado', color = '#94a3b8';
+        if (!fresh) { offline++; }
+        else if (st.speed > 2) { online++; label = `${Math.round(st.speed)} km/h`; color = '#38bdf8'; }
+        else { stopped++; label = 'Detenido'; color = '#f59e0b'; }
+        html += `<div class="unit-card-row" onclick="if(fleetStatusMap['${u}']?.lon){map.flyTo({center:[fleetStatusMap['${u}'].lon,fleetStatusMap['${u}'].lat],zoom:17});toggleFleetDrawer(false);}">
+          <div class="unit-card-info"><b>🚘 ${displayUnitName(u)}</b><div>${fresh ? 'En línea' : 'Sin señal'}</div></div>
+          <span style="color:${color};font-weight:800;font-size:.78rem">${label}</span>
+        </div>`;
+      });
+      const elOn = document.getElementById('stat-online'); if (elOn) elOn.textContent = `${online} En línea`;
+      const elBase = document.getElementById('stat-base'); if (elBase) elBase.textContent = `${atBase} En Base`;
+      const elStop = document.getElementById('stat-stopped'); if (elStop) elStop.textContent = `${stopped} Detenidos`;
+      const elOff = document.getElementById('stat-offline'); if (elOff) elOff.textContent = `${offline} Apagados`;
+      if (listEl) listEl.innerHTML = html;
+    }
+
+    // === GEOCERCAS / SECTORES ===
+    const GF_KEY = 'yadah_geofences_v1';
+    const geofencePanel = document.getElementById('geofence-panel');
+    function getSavedGeofences() {
+      try { return JSON.parse(localStorage.getItem(GF_KEY) || '[]'); } catch (_) { return []; }
+    }
+    function renderGeofenceList() {
+      const list = document.getElementById('gf-list');
+      if (!list) return;
+      const gfs = getSavedGeofences();
+      if (!gfs.length) { list.innerHTML = '<div style="font-size:.75rem;color:#94a3b8">No hay sectores guardados.</div>'; return; }
+      list.innerHTML = gfs.map((g, i) => `<div class="gf-item"><span>📍 ${g.name}</span><button class="gf-danger" onclick="deleteGeofence(${i})">✕</button></div>`).join('');
+    }
+    function deleteGeofence(idx) {
+      const gfs = getSavedGeofences();
+      gfs.splice(idx, 1);
+      localStorage.setItem(GF_KEY, JSON.stringify(gfs));
+      renderGeofenceList();
+    }
+    document.getElementById('btn-geofences')?.addEventListener('click', () => {
+      closeMapOptions();
+      if (geofencePanel) { geofencePanel.classList.add('open'); renderGeofenceList(); }
+    });
+    document.getElementById('gf-close')?.addEventListener('click', () => geofencePanel?.classList.remove('open'));
+    document.getElementById('gf-cancel')?.addEventListener('click', () => geofencePanel?.classList.remove('open'));
+    document.getElementById('gf-new')?.addEventListener('click', () => {
+      const nameInput = document.getElementById('geofence-name');
+      const statusEl = document.getElementById('gf-status');
+      const name = (nameInput?.value || '').trim();
+      if (!name) { if (statusEl) statusEl.textContent = 'Escribe un nombre para el sector.'; return; }
+      const gfs = getSavedGeofences();
+      gfs.push({ id: 'gf_' + Date.now(), name });
+      localStorage.setItem(GF_KEY, JSON.stringify(gfs));
+      if (nameInput) nameInput.value = '';
+      if (statusEl) statusEl.textContent = `Sector "${name}" guardado.`;
+      renderGeofenceList();
+    });
+
+    // === CARRERAS: BUSCADOR DE LUGARES GUARDADOS + VOZ AL RECIBIR PEDIDO ===
+    const CAREERS_KEY = 'yadah_careers_v2';
+    const announcedCareerIds = new Set();
+    function getCareers() {
+      try { return JSON.parse(localStorage.getItem(CAREERS_KEY) || '[]'); } catch (_) { return []; }
+    }
+    function saveCareers(arr) {
+      localStorage.setItem(CAREERS_KEY, JSON.stringify(arr.slice(0, 60)));
+      renderCareersUI();
+    }
+    function speakNewCareer(place) {
+      try {
+        if (!('speechSynthesis' in window) || !place) return;
+        const utter = new SpeechSynthesisUtterance(`Nuevo pedido en ${place}`);
+        utter.lang = 'es-SV';
+        utter.rate = 1.0;
+        window.speechSynthesis.speak(utter);
+      } catch (_) {}
+    }
+    function handleIncomingCareerMessage(msg) {
+      if (!msg || !msg.action) return;
+      const list = getCareers();
+      if (msg.action === 'create' && msg.career && msg.career.id) {
+        if (!list.some(c => c.id === msg.career.id)) {
+          list.unshift(msg.career);
+          saveCareers(list);
+          if (!announcedCareerIds.has(msg.career.id)) {
+            announcedCareerIds.add(msg.career.id);
+            speakNewCareer(msg.career.place);
+          }
+        }
+      } else if (msg.action === 'accept' && msg.id) {
+        const c = list.find(x => x.id === msg.id);
+        if (c) { c.status = 'accepted'; c.driver = msg.driver || ''; saveCareers(list); }
+      } else if (msg.action === 'finish' && msg.id) {
+        const c = list.find(x => x.id === msg.id);
+        if (c) { c.status = 'done'; saveCareers(list); }
+      }
+    }
+    function renderCareersUI() {
+      const stack = document.getElementById('yadah-career-stack');
+      const tab = document.getElementById('yadah-career-tab');
+      const countEl = document.getElementById('yadah-career-tab-count');
+      const histEl = document.getElementById('yadah-career-history-list');
+      const list = getCareers();
+      const pending = list.filter(c => c.status !== 'done');
+      if (tab) tab.style.display = currentUnit ? 'flex' : 'none';
+      if (countEl) {
+        countEl.textContent = String(pending.length);
+        countEl.style.display = pending.length ? 'flex' : 'none';
+      }
+      if (stack) {
+        stack.innerHTML = pending.map(c => `<div class="yc-card">
+          <div class="yc-line"><span class="yc-place">📍 ${c.place}</span></div>
+          <div class="yc-state ${c.status === 'accepted' ? 'active' : ''}">${c.status === 'accepted' ? `Tomada por ${c.driver}` : 'Pendiente'}</div>
+          ${c.status === 'pending'
+            ? `<button onclick="acceptCareer('${c.id}')">Tomar carrera</button>`
+            : `<button class="cancel" onclick="finishCareer('${c.id}')">Finalizar</button>`}
+        </div>`).join('');
+      }
+      if (histEl) {
+        histEl.innerHTML = list.length
+          ? list.map(c => `<div class="yc-history-item"><div class="yc-history-main">📍 ${c.place}</div><div class="yc-history-meta">${c.status} ${c.driver ? '· ' + c.driver : ''}</div></div>`).join('')
+          : '<div class="yc-empty">No hay carreras registradas.</div>';
+      }
+    }
+    function acceptCareer(id) {
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'accept', id, driver: currentUnit || 'Móvil' }), { qos: 1 });
+      }
+    }
+    function finishCareer(id) {
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'finish', id }), { qos: 1 });
+      }
+    }
+
+    const ycModal = document.getElementById('yadah-career-modal');
+    const ycPlaceInput = document.getElementById('yc-place-input');
+    const ycPlaceDropdown = document.getElementById('yc-place-dropdown');
+    document.getElementById('yc-new-btn')?.addEventListener('click', () => {
+      document.getElementById('yc-form-view').style.display = 'block';
+      document.getElementById('yc-history-view').style.display = 'none';
+      document.getElementById('yc-modal-title').textContent = '🚕 Nueva carrera';
+      if (ycModal) ycModal.style.display = 'flex';
+      if (ycPlaceInput) { ycPlaceInput.value = ''; ycPlaceInput.focus(); }
+    });
+    document.getElementById('yc-history-btn')?.addEventListener('click', () => {
+      document.getElementById('yc-form-view').style.display = 'none';
+      document.getElementById('yc-history-view').style.display = 'block';
+      document.getElementById('yc-modal-title').textContent = '📋 Historial de carreras';
+      renderCareersUI();
+      if (ycModal) ycModal.style.display = 'flex';
+    });
+    const closeCareerModal = () => { if (ycModal) ycModal.style.display = 'none'; if (ycPlaceDropdown) ycPlaceDropdown.style.display = 'none'; };
+    document.getElementById('yc-close')?.addEventListener('click', closeCareerModal);
+    document.getElementById('yc-cancel')?.addEventListener('click', closeCareerModal);
+    document.getElementById('yc-history-close')?.addEventListener('click', closeCareerModal);
+    document.getElementById('yadah-career-tab')?.addEventListener('click', () => {
+      const stack = document.getElementById('yadah-career-stack');
+      if (!stack) return;
+      stack.style.display = stack.style.display === 'flex' ? 'none' : 'flex';
+      stack.classList.remove('closed');
+      renderCareersUI();
+    });
+
+    if (ycPlaceInput && ycPlaceDropdown) {
+      const showSavedPoiSuggestions = () => {
+        const q = (ycPlaceInput.value || '').trim().toLowerCase();
+        const pois = getCustomPOIs().filter(p => !q || String(p.name || '').toLowerCase().includes(q));
+        if (!pois.length) { ycPlaceDropdown.style.display = 'none'; return; }
+        ycPlaceDropdown.innerHTML = pois.slice(0, 12).map(p =>
+          `<div style="padding:10px 12px;border-bottom:1px solid #e2e8f0;cursor:pointer;font-size:.86rem;font-weight:700" onclick="document.getElementById('yc-place-input').value='${String(p.name).replace(/'/g,'')}';document.getElementById('yc-place-dropdown').style.display='none';">📍 ${String(p.name)}</div>`
+        ).join('');
+        ycPlaceDropdown.style.display = 'block';
+      };
+      ycPlaceInput.addEventListener('input', showSavedPoiSuggestions);
+      ycPlaceInput.addEventListener('focus', showSavedPoiSuggestions);
+    }
+
+    document.getElementById('yc-create')?.addEventListener('click', () => {
+      const place = (ycPlaceInput?.value || '').trim();
+      if (!place) return;
+      const career = { id: 'c_' + Date.now(), place, status: 'pending', driver: '', by: currentUnit || 'Base', ts: Date.now() };
+      announcedCareerIds.add(career.id);
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'create', career }), { qos: 1 });
+      }
+      handleIncomingCareerMessage({ action: 'create', career });
+      closeCareerModal();
+    });
+
+    // === NUEVO RADIO LIMPIO POR CLIPS (SIN GOLPETEOS NI ECO) ===
+    let simpleRecorder = null, simpleStream = null, simpleChunks = [], isSimpleTalking = false;
+    const simplePlayQueue = [];
+    let isSimplePlaying = false;
+
+    function playSimpleVoiceClip(sender, base64, mime) {
+      simplePlayQueue.push({ sender, base64, mime });
+      drainSimplePlayQueue();
+    }
+
+    function drainSimplePlayQueue() {
+      if (isSimplePlaying || simplePlayQueue.length === 0) return;
+      const item = simplePlayQueue.shift();
+      isSimplePlaying = true;
       if (channelStatus) {
-        channelStatus.textContent = `● RECIBIENDO: ${item.sender}`;
+        channelStatus.textContent = `● ESCUCHANDO: ${item.sender}`;
         channelStatus.className = 'channel-status receiving';
       }
-      const audio = new Audio(`data:${item.mime};base64,${item.base64Audio}`);
-      const finish = () => {
-        isPlayingQueue = false;
-        if (audioQueue.length === 0 && channelStatus) {
-          channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
-          channelStatus.className = 'channel-status';
-        }
-        processAudioQueue();
-      };
-      audio.onended = finish;
-      audio.onerror = finish;
-      audio.play().catch(finish);
+      try {
+        const audio = new Audio(`data:${item.mime};base64,${item.base64}`);
+        const done = () => {
+          isSimplePlaying = false;
+          if (simplePlayQueue.length === 0 && channelStatus) {
+            channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
+            channelStatus.className = 'channel-status';
+          }
+          drainSimplePlayQueue();
+        };
+        audio.onended = done;
+        audio.onerror = done;
+        audio.play().catch(done);
+      } catch (e) {
+        isSimplePlaying = false;
+        drainSimplePlayQueue();
+      }
     }
 
     async function startSimplePTT(e) {
       if (e) e.preventDefault();
-      if (isSimpleTalking || !currentUnit || !mqttClient || !mqttClient.connected) return;
+      if (isSimpleTalking || !currentUnit || currentUnit === 'Clientes') return;
       try {
-        simpleStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-        });
+        simpleStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         simpleChunks = [];
         const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
           ? 'audio/webm;codecs=opus'
@@ -702,13 +953,13 @@
     function updateViewButtonUI() {}
     function requestRouteToDestination() {}
     function cancelNavigation() { if (navRouteInfo) navRouteInfo.style.display = 'none'; pendingDestination = null; }
-    function toggleFleetDrawer(show) { if (fleetListDrawer) fleetListDrawer.style.display = show ? 'flex' : 'none'; }
+    function toggleFleetDrawer(show) { if (fleetListDrawer) fleetListDrawer.style.display = show ? 'flex' : 'none'; if (show) refreshFleetSummaryAndList(); }
     function triggerSOS() { isSosActive = !isSosActive; if (btnSos) btnSos.classList.toggle('active', isSosActive); }
     function locateActiveSOS() {}
     function silenceSOS() { const b = document.getElementById('sos-alert-banner'); if (b) b.style.display = 'none'; }
     function toggleDriverView() { driverMapExploreMode = !driverMapExploreMode; }
     function openMessageInbox() { toggleHistory(true); }
-    function closeMapOptions() { document.getElementById('map-options-menu')?.classList.remove('open'); }
+    function closeMapOptions() { document.getElementById('map-options-menu')?.classList.remove('open'); document.getElementById('btn-map-options')?.classList.remove('active'); }
     function toggleBaseUnlock() { baseUnlocked = !baseUnlocked; }
     function zoomIn() { if (map) map.zoomIn(); }
     function zoomOut() { if (map) map.zoomOut(); }
@@ -723,8 +974,6 @@
     }
     const fleetStatusMap = {};
     ALL_UNITS.forEach(id => { fleetStatusMap[id] = { lastSeen: 0, speed: 0, lat: null, lon: null, stoppedSince: null, state: 'offline', arrivalTime: null }; });
-
-    async function requestWakeLock() { try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (err) {} }
 
     function parseGoogleMapsLink(inputStr) {
       const matchGeo = inputStr.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
@@ -856,14 +1105,6 @@
       } catch (e) {}
     }
 
-    function isNativeAndroidDriver() {
-      try {
-        return typeof window !== 'undefined' && !!window.YadahAndroid;
-      } catch (e) {
-        return false;
-      }
-    }
-
     function selectUnit(id) {
       currentUnit = id;
       localStorage.setItem('yadah_terminal_id', id);
@@ -916,6 +1157,7 @@
         if (btnSos) btnSos.style.display = 'flex';
         syncNativeGpsUnit(currentUnit);
       }
+      renderCareersUI();
       updateGpsLockState(isModulator() ? true : gpsPermissionGranted);
     }
 
