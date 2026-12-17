@@ -679,7 +679,7 @@
         closeCareerModal();
     });
 
-    // === RADIO PTT EN VIVO (1400 ms con traslape de 120 ms) ===
+    // === RADIO PTT EN VIVO (1400 ms con traslape + doble búfer) ===
     let simpleRecorder = null;
     let simpleStream = null;
     let pttActive = false;
@@ -687,27 +687,61 @@
     let chosenMime = '';
     const voiceQueue = [];
     let isPlayingVoice = false;
+    let preloadedAudio = null;
+    let preloadedClip = null;
+
+    function createAudioFromClip(clip) {
+        const audio = new Audio(`data:${clip.mime || 'audio/webm'};base64,${clip.audio}`);
+        audio.preload = 'auto';
+        return audio;
+    }
+
+    function preloadNextVoiceClip() {
+        if (preloadedAudio || !voiceQueue.length) return;
+        preloadedClip = voiceQueue.shift();
+        preloadedAudio = createAudioFromClip(preloadedClip);
+        try { preloadedAudio.load(); } catch (_) {}
+    }
 
     function enqueueVoiceClip(clip) {
         voiceQueue.push(clip);
-        if (!isPlayingVoice) playNextVoiceClip();
+        if (!isPlayingVoice) {
+            playNextVoiceClip();
+        } else if (!preloadedAudio) {
+            preloadNextVoiceClip();
+        }
     }
 
     function playNextVoiceClip() {
-        if (!voiceQueue.length) {
+        let clip = null;
+        let audio = null;
+
+        if (preloadedAudio && preloadedClip) {
+            audio = preloadedAudio;
+            clip = preloadedClip;
+            preloadedAudio = null;
+            preloadedClip = null;
+        } else if (voiceQueue.length) {
+            clip = voiceQueue.shift();
+            audio = createAudioFromClip(clip);
+        }
+
+        if (!audio || !clip) {
             isPlayingVoice = false;
             channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
             channelStatus.className = 'channel-status';
             return;
         }
+
         isPlayingVoice = true;
-        const clip = voiceQueue.shift();
         channelStatus.textContent = `● RECIBIENDO: ${clip.sender}`;
         channelStatus.className = 'channel-status receiving';
-        const audio = new Audio(`data:${clip.mime || 'audio/webm'};base64,${clip.audio}`);
+
         audio.onended = playNextVoiceClip;
         audio.onerror = playNextVoiceClip;
         audio.play().catch(playNextVoiceClip);
+
+        preloadNextVoiceClip();
     }
 
     function publishVoiceBlob(blob) {
