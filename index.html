@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!-- YADAHAPP MERGE: GPS bridge + progressive radio stream + anti-echo -->
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -8,85 +7,91 @@
     <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
     <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
     <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-    <style>*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}body{background-color:#0b0f19;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}#login-screen{position:fixed;inset:0;background:#0b0f19;z-index:4000;display:flex;flex-direction:column;padding:20px;overflow-y:auto}.login-header{text-align:center;margin-bottom:16px}.login-header h1{color:#38bdf8;font-size:1.4rem;margin-bottom:4px}.login-header p{color:#94a3b8;font-size:0.85rem}.grid-units{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:420px;margin:0 auto;width:100%;padding-bottom:30px}.btn-unit-select{background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:12px 6px;border-radius:10px;font-size:0.85rem;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}.btn-unit-select.modulador{grid-column:span 2;background:#1e3a8a;border-color:#3b82f6;color:#dbeafe;font-size:1rem}.btn-unit-select:active{background:#38bdf8;color:#0b0f19}header{background-color:#111827;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1f2937;z-index:1000;flex-shrink:0}.brand{display:flex;align-items:center;gap:6px;font-size:0.95rem;font-weight:700;color:#38bdf8;white-space:nowrap}.header-actions{display:flex;gap:6px;overflow-x:auto;align-items:center}.btn-header{background:#1f2937;border:1px solid #374151;color:#cbd5e1;padding:6px 10px;border-radius:6px;font-size:0.72rem;font-weight:600;cursor:pointer;white-space:nowrap}.header-icon-btn{position:relative;width:42px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:1.2rem;border-radius:9px}.driver-view-top-btn{margin-right:8px}.header-icon-btn .header-badge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:10px;background:#dc2626;color:#fff;font-size:.62rem;font-weight:900;display:none;align-items:center;justify-content:center;border:2px solid #111827}#gps-lock-banner{background:#dc2626;color:#ffffff;padding:6px 12px;font-size:0.75rem;font-weight:700;display:none;align-items:center;justify-content:space-between;z-index:2200}#map-context-menu{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);background:#111827;border:2px solid #38bdf8;border-radius:12px;padding:12px;display:none;flex-direction:column;gap:8px;z-index:3200;box-shadow:0 8px 24px rgba(0,0,0,0.8);width:270px;text-align:center}.menu-title{font-size:0.8rem;font-weight:bold;color:#38bdf8;margin-bottom:2px}.btn-ctx{padding:10px;border-radius:8px;border:none;font-weight:800;font-size:0.78rem;cursor:pointer}.btn-ctx-nav{background:#0284c7;color:#ffffff}.btn-ctx-save{background:#38bdf8;color:#0b0f19}.btn-ctx-assign{background:#3b82f6;color:#ffffff}.btn-ctx-cancel{background:#374151;color:#cbd5e1}#fleet-summary-bar{background:#0f172a;border-bottom:1px solid #334155;padding:6px 12px;display:none;justify-content:space-between;align-items:center;font-size:0.75rem;cursor:pointer;z-index:999}.badge-stat{padding:2px 6px;border-radius:4px;font-weight:bold}.badge-stat.online{background:rgba(56,189,248,0.2);color:#38bdf8}.badge-stat.stopped{background:rgba(245,158,11,0.2);color:#f59e0b}.badge-stat.offline{background:rgba(148,163,184,0.2);color:#94a3b8}.badge-stat.at-base{background:rgba(56,189,248,0.2);color:#38bdf8}#fleet-list-drawer{position:fixed;top:0;left:0;width:320px;height:100vh;height:100dvh;background:#111827;border-right:2px solid #38bdf8;z-index:3500;display:none;flex-direction:column;box-shadow:4px 0 20px rgba(0,0,0,0.8)}.drawer-header{padding:14px;background:#030712;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;align-items:center;color:#38bdf8;font-weight:800;font-size:0.95rem}.fleet-items-container{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}.unit-card-row{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background 0.15s}.unit-card-row:active{background:#334155}.unit-card-info b{font-size:0.85rem;color:#f8fafc}.unit-card-info div{font-size:0.7rem;color:#94a3b8;margin-top:2px}#map-container{flex:1;width:100%;position:relative;overflow:hidden;background-color:#0f172a}#map{width:100%;height:100%}.map-night-mode .maplibregl-canvas{filter:invert(90%) hue-rotate(180deg) brightness(85%) contrast(110%)}#nav-search-bar{position:absolute;top:10px;left:12px;right:12px;z-index:2400;display:flex;flex-direction:column;gap:2px;max-width:400px}.search-input-box{display:flex;background:#111827;border:2px solid #38bdf8;border-radius:10px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.6)}.mobile-search-toggle{display:none}.search-close{display:none;background:#1f2937;border:none;color:#f8fafc;font-weight:800;padding:0 12px;cursor:pointer}.search-input-box input{flex:1;background:transparent;border:none;padding:10px 12px;color:#f8fafc;font-size:0.85rem;outline:none}.search-input-box button{background:#38bdf8;border:none;color:#0b0f19;font-weight:800;padding:0 14px;cursor:pointer}#search-suggestions{background:#111827;border:1px solid #38bdf8;border-radius:8px;max-height:220px;overflow-y:auto;display:none;flex-direction:column;box-shadow:0 6px 16px rgba(0,0,0,0.8);margin-top:2px}.suggestion-item{padding:10px 12px;font-size:0.78rem;color:#e2e8f0;border-bottom:1px solid #1f2937;cursor:pointer}.suggestion-item:hover,.suggestion-item:active{background:#1e3a8a;color:#ffffff}.nav-route-info{background:#030712;border:1px solid #38bdf8;padding:8px 12px;border-radius:8px;display:none;flex-direction:column;gap:6px;font-size:0.78rem;color:#38bdf8;font-weight:700;margin-top:4px}.nav-route-actions{display:flex;gap:6px}.btn-nav-action{flex:1;padding:6px;border-radius:6px;border:none;font-weight:800;font-size:0.75rem;cursor:pointer}.btn-nav-start{background:#0284c7;color:#ffffff}.btn-nav-cancel{background:#ef4444;color:#ffffff}.map-floating-controls{position:absolute;top:65px;right:12px;z-index:2500}.map-menu-button{width:48px;height:48px;border-radius:14px;background:#111827;border:2px solid #38bdf8;color:#f8fafc;font-size:1.45rem;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,0.65);cursor:pointer;touch-action:manipulation}.map-menu-button.active{background:#38bdf8;color:#07111f}.map-options-menu{position:absolute;top:56px;right:0;width:210px;background:rgba(17,24,39,0.98);border:1px solid #334155;border-radius:14px;padding:7px;display:none;flex-direction:column;gap:5px;box-shadow:0 10px 28px rgba(0,0,0,0.7);backdrop-filter:blur(8px)}.map-options-menu.open{display:flex}.map-option{width:100%;min-height:42px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;padding:9px 11px;display:flex;align-items:center;gap:10px;font-size:0.82rem;font-weight:700;cursor:pointer;text-align:left;touch-action:manipulation}.map-option:active{background:#1e293b}.map-option.danger{color:#fecaca;border-color:#7f1d1d}.map-option .option-icon{width:24px;text-align:center;font-size:1.05rem}.map-options-menu .btn-float-action{width:100%;height:42px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:0.82rem;font-weight:700;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:9px 11px;box-shadow:none;text-align:left}.map-options-menu .btn-float-action.active{background:#164e63;color:#bae6fd;border-color:#38bdf8}.map-options-menu .btn-float-action.btn-float-exit{background:#2a1115;border-color:#7f1d1d;color:#fecaca}.map-options-menu .btn-float-action.unlocked{background:#064e3b;border-color:#38bdf8;color:#d1fae5;animation:none}.btn-sos{position:absolute;bottom:20px;left:14px;width:56px;height:56px;border-radius:50%;background:#dc2626;border:3px solid #f87171;color:#ffffff;font-size:1.5rem;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(220,38,38,0.7);cursor:pointer;z-index:2500;touch-action:manipulation}.btn-sos.active{animation:pulse-sos 0.7s infinite alternate}@keyframes pulse-sos{from{transform:scale(1);background:#dc2626}to{transform:scale(1.15);background:#991b1b}}@keyframes pulse-base{from{transform:scale(1);filter:drop-shadow(0 0 4px #38bdf8)}to{transform:scale(1.12);filter:drop-shadow(0 0 14px #38bdf8)}}.base-active-glow{animation:pulse-base 0.9s infinite alternate}#sos-alert-banner{position:absolute;top:10px;left:12px;right:65px;background:#dc2626;border:2px solid #fecaca;border-radius:10px;padding:10px 14px;display:none;align-items:center;justify-content:space-between;color:#ffffff;font-weight:800;font-size:0.85rem;z-index:3000;box-shadow:0 4px 15px rgba(220,38,38,0.8);animation:pulse-sos 0.8s infinite alternate}.controls-panel{background-color:#111827;padding:10px 14px;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;border-top:1px solid #1f2937;z-index:1000;flex-shrink:0}.status-bar{display:flex;justify-content:space-between;font-size:0.72rem;color:#94a3b8}.status-active{color:#38bdf8;font-weight:600}.status-warning{color:#ef4444;font-weight:700}.channel-status{background-color:#030712;text-align:center;padding:6px;border-radius:6px;font-size:0.78rem;font-weight:700;letter-spacing:0.5px;color:#94a3b8;border:1px solid #1f2937}.channel-status.transmitting{background-color:#dc2626;color:#ffffff;border-color:#ef4444;animation:pulse 0.8s infinite alternate}.channel-status.receiving{background-color:#0284c7;color:#ffffff;border-color:#38bdf8}.channel-status.blocked{background-color:#450a0a;color:#fca5a5;border-color:#dc2626}@keyframes pulse{from{opacity:0.8}to{opacity:1}}.btn-ptt{width:100%;height:54px;background-color:#030712;border:2px solid #38bdf8;border-radius:12px;color:#38bdf8;font-size:1rem;font-weight:800;letter-spacing:1px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:none}.btn-ptt.active{background-color:#38bdf8;color:#0b0f19}.btn-ptt.gps-disabled{background-color:#1e293b !important;border-color:#475569 !important;color:#64748b !important;cursor:not-allowed !important;opacity:0.65}#history-modal{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:3500;display:none;align-items:flex-end}.history-card{width:100%;background:#111827;border-top:2px solid #38bdf8;border-radius:16px 16px 0 0;padding:16px;height:90vh;max-height:90vh;height:90dvh;max-height:90dvh;display:flex;flex-direction:column;gap:12px;box-sizing:border-box;min-height:0}.history-head{order:1;flex:0 0 auto}.history-list{order:2;flex:1 1 auto;min-height:0;overflow-y:auto;padding-bottom:8px}.message-composer{order:3;flex:0 0 auto}.history-head{display:flex;justify-content:space-between;align-items:center;font-weight:bold;color:#38bdf8}.message-composer{background:#0b1220;border:1px solid #334155;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}.message-recipient-row{display:none !important}.message-recipient{flex:1;background:#111827;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:8px 10px}.message-text-row{display:flex;gap:7px;align-items:flex-end}.message-text{flex:1;min-height:42px;max-height:110px;resize:vertical;background:#030712;color:#fff;border:1px solid #334155;border-radius:8px;padding:9px 10px;font:inherit;outline:none}.message-tool-btn,.message-send-btn{border:1px solid #38bdf8;border-radius:8px;min-width:44px;height:42px;cursor:pointer;font-weight:800}.message-tool-btn{background:#1e293b;color:#e2e8f0;font-size:1.1rem}.message-plus-btn{border:0;background:transparent;color:#94a3b8;font-size:2rem;line-height:1;width:42px;min-width:42px;height:42px;padding:0;cursor:pointer;border-radius:50%}.message-plus-btn:active{background:#1e293b}.message-attach-wrap{position:relative;flex:0 0 auto}.message-attach-menu{display:none;position:absolute;left:0;bottom:calc(100% + 8px);z-index:20;min-width:190px;padding:8px;background:#f8fafc;color:#0f172a;border-radius:16px;box-shadow:0 8px 28px #0007;border:1px solid #cbd5e1}.message-attach-menu.open{display:block}.message-attach-option{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:#0f172a;padding:12px 10px;text-align:left;font:inherit;border-radius:10px;cursor:pointer}.message-attach-option:active{background:#e2e8f0}.message-send-btn{background:#38bdf8;color:#07111f;padding:0 13px}.message-photo-preview{display:none;align-items:center;gap:8px;background:#111827;border:1px solid #334155;border-radius:8px;padding:6px}.message-photo-preview img{width:48px;height:48px;object-fit:cover;border-radius:6px}.message-photo-name{flex:1;font-size:.72rem;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.message-clear-photo{background:#374151;color:#fff;border:0;border-radius:6px;padding:6px 8px;cursor:pointer}.history-message{align-items:flex-start}.history-message-body{flex:1;min-width:0}.history-message-text{color:#f8fafc;white-space:pre-wrap;word-break:break-word;margin-top:4px}.history-message-photo{max-width:min(230px,65vw);max-height:230px;border-radius:9px;margin-top:7px;display:block;cursor:pointer}.history-message-type{font-size:.64rem;color:#38bdf8;margin-left:6px}.history-list{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:20px}.history-item{background:#1e293b;padding:10px 12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;border:1px solid #334155}.btn-play-audio{background:#38bdf8;border:none;color:#111827;padding:8px 14px;border-radius:6px;font-weight:bold;cursor:pointer}.car-marker-container{display:flex;flex-direction:column;align-items:center;cursor:pointer}.car-marker-container.sos-active .car-badge{background:#dc2626 !important;border-color:#ffffff !important;animation:pulse-sos 0.5s infinite alternate}.zoom-responsive-label{transition:transform .18s ease,opacity .18s ease;will-change:transform,opacity}.yadah-poi-cluster{box-sizing:border-box !important;width:13px !important;min-width:13px !important;max-width:13px !important;height:17px !important;min-height:17px !important;max-height:17px !important;border:0 !important;background:transparent !important;color:inherit !important;cursor:pointer;display:flex !important;align-items:center !important;justify-content:center !important;padding:0 !important;margin:0 !important;appearance:none !important;-webkit-appearance:none !important;outline:none !important;filter:drop-shadow(0 2px 3px rgba(15,23,42,.38))}.yadah-poi-cluster:active{transform:scale(.94)}.yadah-poi-cluster svg{display:block;width:13px;height:17px}.poi-zoom-pin{display:none;font-size:20px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.75));cursor:pointer}.poi-zoom-label{transition:transform .18s ease,opacity .18s ease;will-change:transform,opacity}.poi-zoom-hidden{display:none !important}.poi-zoom-visible{display:block !important}.car-badge{background:#030712;border:1px solid #38bdf8;color:#f8fafc;font-size:0.68rem;font-weight:800;padding:2px 6px;border-radius:4px;margin-bottom:2px;box-shadow:0 2px 4px rgba(0,0,0,0.6);white-space:nowrap;text-align:center}.car-badge.base-station{border-color:#38bdf8;background:#0f172a}.car-badge.custom-poi{border-color:#38bdf8;background:#082f49;color:#38bdf8}.car-svg-rotator{width:44px;height:44px;transition:transform 0.15s linear;transform-origin:center center}.base-icon{font-size:1.8rem;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.7))}#vehicle-history-card{position:absolute;top:65px;left:12px;background:#111827;border:2px solid #38bdf8;border-radius:12px;padding:12px;max-width:290px;z-index:2600;box-shadow:0 6px 16px rgba(0,0,0,0.7);display:none;flex-direction:column;gap:8px}.vh-header{display:flex;justify-content:space-between;align-items:center;font-size:0.9rem;font-weight:700;color:#38bdf8}.vh-actions{display:flex;gap:6px;margin-top:4px}.btn-vh{flex:1;padding:8px;font-size:0.75rem;font-weight:700;border-radius:6px;border:none;cursor:pointer}.btn-vh-apply{background:#0284c7;color:#ffffff}.btn-vh-summary{background:#0e7490;color:#ffffff}#vh-career-summary .vh-summary-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #263449}#vh-career-summary .vh-summary-total{color:#67e8f9;font-weight:800}#vh-career-summary .vh-summary-muted{color:#94a3b8;font-size:.68rem}#client-tracking-screen{position:fixed;inset:0;background:#0b0f19;z-index:5000;display:none;flex-direction:column}.client-header{background:#111827;padding:14px;border-bottom:2px solid #38bdf8;text-align:center;color:#38bdf8;font-weight:800;font-size:1rem}.client-map{flex:1;width:100%;height:100%}#yadah-base-fab{position:absolute;left:12px;right:auto;bottom:168px;z-index:2700;display:none;align-items:flex-end;flex-direction:column;gap:6px}.yb-menu-btn{width:48px;height:48px;padding:0!important;border-radius:14px!important;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(145deg,#39c6ff 0%,#0785e8 42%,#0752b5 100%)!important;border:2px solid #75dcff!important;box-shadow:inset 0 2px 2px rgba(255,255,255,.65),inset 0 -5px 8px rgba(0,22,90,.45),0 5px 0 #073b83,0 9px 18px rgba(0,0,0,.48);transition:transform .12s ease,filter .12s ease}.yb-menu-btn:active{transform:translateY(3px);filter:brightness(1.08)}.yb-menu-btn svg{width:36px;height:36px;display:block;filter:drop-shadow(0 3px 2px rgba(0,22,80,.55))}.yb-menu-btn.active{background:linear-gradient(145deg,#4bd8ff,#087bc8 55%,#064b9d)!important;box-shadow:inset 0 2px 2px rgba(255,255,255,.65),0 0 0 3px rgba(34,211,238,.2),0 5px 0 #073b83,0 9px 18px rgba(0,0,0,.5)}.yb-btn{border:1px solid #22d3ee;background:#082f49;color:#ecfeff;border-radius:10px;padding:9px 11px;font-size:.74rem;font-weight:900;box-shadow:0 4px 12px rgba(0,0,0,.45);cursor:pointer}#yadah-base-stack{position:absolute;left:12px;right:auto;top:68px;z-index:2650;display:none;flex-direction:column;gap:7px;pointer-events:none;max-height:42vh;overflow:auto;width:min(360px,calc(100vw - 24px))}.yb-panel-title{pointer-events:auto;background:rgba(8,47,73,.97);border:1px solid #22d3ee;border-radius:11px;padding:8px 10px;color:#cffafe;font-size:.72rem;font-weight:900;box-shadow:0 5px 16px rgba(0,0,0,.45)}.yb-card{pointer-events:auto;background:rgba(3,7,18,.97);border:1px solid #22d3ee;border-radius:11px;padding:9px 10px;box-shadow:0 5px 16px rgba(0,0,0,.55)}.yb-line{display:flex;justify-content:space-between;gap:8px;align-items:center}.yb-place{font-size:.86rem;font-weight:900;color:#fff}.yb-price{font-size:.72rem;color:#67e8f9;font-weight:900;white-space:nowrap}.yb-state{font-size:.66rem;color:#22d3ee;font-weight:900;margin-top:4px}.yb-card button{margin-top:7px;width:100%;border:0;border-radius:7px;padding:8px;font-weight:900;cursor:pointer;background:#0284c7;color:#fff}.yb-card button.assign{background:#0891b2}.yb-card button.cancel{background:#374151;color:#e2e8f0}#yadah-base-modal{position:absolute;inset:0;z-index:3910;background:transparent;display:none;align-items:flex-start;justify-content:flex-start;padding:72px 12px 12px;pointer-events:none}.yb-modal-card{pointer-events:auto;width:min(390px,calc(100vw - 24px));background:rgba(3,7,18,.97);border:1px solid #22d3ee;border-radius:14px;padding:14px;max-height:70vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.58)}.yb-modal-title{display:flex;justify-content:space-between;align-items:center;color:#67e8f9;font-weight:900;font-size:.98rem;margin-bottom:10px}.yb-close{cursor:pointer;color:#94a3b8;font-size:1.2rem}.yb-label{font-size:.72rem;color:#94a3b8;margin:8px 0 5px;display:block}.yb-select,.yb-input{width:100%;padding:11px 12px;background:#030712;color:#fff;border:1px solid #334155;border-radius:8px;outline:none;font-size:.9rem;box-sizing:border-box}.yb-input{margin-top:8px}.yb-actions{display:flex;gap:8px;margin-top:12px}.yb-actions button{flex:1;padding:10px;border:0;border-radius:8px;font-weight:900;cursor:pointer}.yb-submit{background:#0891b2;color:#fff}.yb-floating-note{font-size:.66rem;color:#67e8f9;background:rgba(8,47,73,.65);border:1px solid #164e63;border-radius:8px;padding:7px 8px;margin-bottom:8px}.yb-draft-summary{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:9px;color:#e2e8f0;font-size:.78rem;margin:8px 0}.yb-secondary{background:#374151;color:#e2e8f0}.yb-unit-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.yb-unit-grid button{border:1px solid #334155;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:9px;font-weight:800;cursor:pointer}#yadah-base-assignment,#yadah-base-active{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:3920;width:min(390px,calc(100vw - 24px));display:none;background:#0b1220;border:2px solid #22d3ee;border-radius:15px;padding:15px;box-shadow:0 12px 35px rgba(0,0,0,.65);color:#fff}#client-queue-screen{position:fixed;inset:0;z-index:6000;background:#08111f;color:#fff;display:none;flex-direction:column;overflow:hidden}.cq-header{padding:18px 16px;background:#0f1b2d;border-bottom:2px solid #38bdf8;text-align:center}.cq-brand{font-size:1.2rem;font-weight:900;color:#38bdf8}.cq-subtitle{font-size:.78rem;color:#94a3b8;margin-top:4px}#client-queue-list{padding:12px;display:flex;flex-direction:column;gap:8px;overflow:auto;flex:1}.cq-card{background:#111c2d;border:1px solid #334155;border-radius:12px;padding:12px;box-shadow:0 4px 14px rgba(0,0,0,.35)}.cq-row{display:flex;justify-content:space-between;gap:10px;align-items:center}.cq-dest{font-size:1rem;font-weight:900}.cq-time{font-size:.7rem;color:#94a3b8;white-space:nowrap}.cq-status{margin-top:7px;font-size:.72rem;font-weight:900;color:#fbbf24}.cq-status.assigned{color:#38bdf8}.cq-empty{text-align:center;color:#64748b;padding:40px 20px}.cq-logout{margin:10px 12px 18px;padding:12px;border:0;border-radius:10px;background:#374151;color:#fff;font-weight:900}#yadah-base-notifications{--base-panel-width:min(320px,86vw);position:fixed;left:calc(-1 * var(--base-panel-width));top:var(--base-tab-top,50%);transform:translateY(-50%);z-index:3925;width:var(--base-panel-width);max-height:48vh;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;padding:7px;background:#05070B;border:1px solid #22d3ee;border-left:0;border-radius:0 12px 12px 0;box-shadow:8px 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:5px;transition:left .25s ease}#yadah-base-notifications.open{left:0}#yadah-base-notifications::before{content:'🏠 CARRERAS DE BASE';display:block;color:#fff;font-weight:900;font-size:.78rem;padding:2px 3px 5px;border-bottom:1px solid #164e63}#yadah-base-tab{position:fixed;left:0;top:var(--base-tab-top,50%);transform:translateY(-50%);z-index:3927;width:48px;min-height:112px;border:0;border-radius:0 12px 12px 0;background:rgba(5,7,11,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:#fff;box-shadow:4px 4px 12px rgba(0,0,0,.45);border:1px solid #22d3ee;font-weight:900;cursor:grab;touch-action:none;display:none;align-items:center;justify-content:center;flex-direction:column;gap:3px;padding:8px 4px}#yadah-base-tab-arrow{font-size:30px;line-height:.8}.yadah-base-tab-label{font-size:.62rem;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.5px}#yadah-base-tab-count{min-width:19px;height:19px;border-radius:10px;background:#dc2626;color:#fff;font-size:.65rem;display:none;align-items:center;justify-content:center}#yadah-base-tab.open{left:min(320px,86vw);background:rgba(5,7,11,.48)}.yb-notify-card{width:100%;box-sizing:border-box;background:#05070B;border:1px solid #22d3ee;border-radius:8px;padding:6px;box-shadow:0 3px 9px rgba(0,0,0,.3);color:#fff;flex:0 0 auto}.yb-notify-title{font-weight:900;color:#38bdf8;font-size:.70rem;line-height:1.05}.yb-notify-place{font-size:.82rem;font-weight:900;margin:4px 0;line-height:1.05;overflow-wrap:anywhere}.yb-notify-meta{font-size:.58rem;color:#94a3b8;line-height:1.1}.yb-notify-actions{display:flex;gap:4px;margin-top:5px}.yb-notify-actions button{flex:1;border:0;border-radius:6px;padding:6px;font-size:.64rem;font-weight:900;cursor:pointer;min-height:29px}.yb-notify-reject{background:#374151;color:#e2e8f0}.yb-notify-accept{background:#0284c7;color:#fff}.yb-notify-finish{width:100%;margin-top:5px;border:0;border-radius:6px;padding:6px;background:#0284c7;color:#fff;font-weight:900;font-size:.66rem;min-height:29px;cursor:pointer}#yadah-career-fab{position:absolute;right:12px;bottom:88px;z-index:2700;display:flex;gap:7px;flex-direction:column;align-items:flex-end}.yc-btn{border:1px solid #38bdf8;background:#0b1220;color:#e2e8f0;border-radius:10px;padding:9px 11px;font-size:.74rem;font-weight:800;box-shadow:0 4px 12px rgba(0,0,0,.45);cursor:pointer}.yc-btn.primary{background:#0369a1;border-color:#38bdf8;color:#fff}.yc-btn.history{background:#111827}.yc-nearest{font-size:.73rem;color:#0f766e;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:7px;padding:6px 8px;margin-top:5px}#yadah-career-stack{--career-panel-width:min(320px,86vw);position:fixed;right:0;left:auto;top:var(--career-tab-top,50%);transform:translateY(-50%);z-index:3925;width:var(--career-panel-width);max-height:48vh;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;padding:7px;background:#05070B;border:1px solid #22d3ee;border-right:0;border-radius:12px 0 0 12px;box-shadow:-8px 8px 24px rgba(0,0,0,.45);display:none;flex-direction:column;gap:5px;transition:right .25s ease}#yadah-career-stack.closed{right:calc(-1 * var(--career-panel-width))}.yc-card{pointer-events:auto;background:rgba(3,7,18,.96);border:1px solid #38bdf8;border-radius:11px;padding:9px 10px;box-shadow:0 5px 16px rgba(0,0,0,.55)}.yc-line{display:flex;justify-content:space-between;gap:8px;align-items:center}.yc-place{font-size:.86rem;font-weight:900;color:#fff}.yc-time{font-size:.68rem;color:#94a3b8;white-space:nowrap}.yc-state{font-size:.67rem;color:#38bdf8;font-weight:800;margin-top:3px}.yc-state.active{color:#f59e0b}.yc-card button{margin-top:7px;width:100%;border:0;border-radius:7px;padding:8px;font-weight:900;cursor:pointer;background:#0284c7;color:#fff}.yc-card button.cancel{background:#374151;color:#e2e8f0}#yadah-career-modal{position:fixed;inset:0;z-index:3900;background:rgba(0,0,0,.72);display:none;align-items:flex-end;justify-content:center}.yc-modal-card{width:min(520px,100%);background:#111827;border-top:2px solid #38bdf8;border-radius:16px 16px 0 0;padding:16px;max-height:82vh;overflow:auto}.yc-modal-title{display:flex;justify-content:space-between;align-items:center;color:#38bdf8;font-weight:900;font-size:.98rem;margin-bottom:10px}.yc-close{cursor:pointer;color:#94a3b8;font-size:1.2rem}.yc-input-row{display:flex;gap:8px;align-items:stretch}.yc-input{width:100%;padding:11px 12px;background:#030712;color:#fff;border:1px solid #334155;border-radius:8px;outline:none;font-size:.9rem;min-width:0}.yc-mic{width:48px;min-width:48px;border:1px solid #334155;border-radius:8px;background:#1e293b;color:#e2e8f0;font-size:1.25rem;cursor:pointer}.yc-mic.active{background:#dc2626;border-color:#f87171}.yc-label{font-size:.72rem;color:#94a3b8;margin:8px 0 5px;display:block}.yc-voice-status{font-size:.68rem;color:#38bdf8;min-height:16px;margin-top:5px}.yc-actions{display:flex;gap:8px;margin-top:12px}.yc-actions button{flex:1;padding:10px;border:0;border-radius:8px;font-weight:900;cursor:pointer}.yc-submit{background:#0284c7;color:#fff}.yc-secondary{background:#374151;color:#e2e8f0}.yc-near-list{margin-top:6px;border-top:1px solid rgba(56,189,248,.22);padding-top:5px;display:flex;flex-direction:column;gap:3px}.yc-near-row{display:flex;justify-content:space-between;gap:8px;font-size:.67rem;color:#cbd5e1}.yc-nearest b{color:#67e8f9}#yadah-career-history-list{display:flex;flex-direction:column;gap:7px;max-height:55vh;overflow:auto}.yc-history-item{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:9px 10px}.yc-history-main{font-size:.82rem;font-weight:800;color:#fff}.yc-history-meta{font-size:.68rem;color:#94a3b8;margin-top:3px}.yc-history-actions{display:flex;gap:6px;margin-top:8px}.yc-history-actions button{width:100%;border:1px solid #38bdf8;border-radius:7px;padding:8px;background:#0c4a6e;color:#e0f2fe;font-weight:900;font-size:.72rem;cursor:pointer}.yc-empty{color:#64748b;font-size:.8rem;text-align:center;padding:14px}#yadah-career-tab{position:fixed;right:0;top:var(--career-tab-top,50%);transform:translateY(-50%);z-index:3927;width:48px;min-height:112px;border:1px solid #22d3ee;border-radius:12px 0 0 12px;background:rgba(5,7,11,.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:#fff;box-shadow:-4px 4px 12px rgba(0,0,0,.45);font-weight:900;cursor:pointer;touch-action:none;display:none;align-items:center;justify-content:center;flex-direction:column;gap:3px;padding:8px 4px;transition:right .25s ease}#yadah-career-tab.open{right:min(320px,86vw);background:rgba(5,7,11,.48)}#yadah-career-tab-count{min-width:19px;height:19px;border-radius:10px;background:#dc2626;color:#fff;font-size:.65rem;display:none;align-items:center;justify-content:center}#yadah-career-tab-arrow{font-size:30px;line-height:.8}.yadah-career-tab-label{font-size:.62rem;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.5px}@media (max-width:720px){#nav-search-bar{top:70px;left:10px;right:auto;width:auto;max-width:none;align-items:flex-start}#nav-search-bar:not(.mobile-search-open) .search-input-box{display:none}#nav-search-bar:not(.mobile-search-open) .mobile-search-toggle{display:flex;width:46px;height:46px;align-items:center;justify-content:center;padding:0;border-radius:50%;background:rgba(17,24,39,0.48);border:2px solid rgba(56,189,248,0.78);color:#f8fafc;font-size:1.25rem;cursor:pointer}#nav-search-bar.mobile-search-open{width:calc(100vw - 20px);max-width:400px}#nav-search-bar.mobile-search-open .mobile-search-toggle{display:none}#nav-search-bar.mobile-search-open .search-input-box{display:flex;width:100%;min-height:44px;border-radius:13px}#nav-search-bar.mobile-search-open .search-close{display:flex;align-items:center;justify-content:center}}.geofence-panel{position:fixed;right:12px;top:70px;width:min(340px,calc(100vw - 24px));background:#111827;border:1px solid #38bdf8;border-radius:12px;box-shadow:0 12px 35px rgba(0,0,0,.55);z-index:5000;display:none;padding:14px;color:#f8fafc}.geofence-panel.open{display:block}.geofence-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.geofence-panel h3{font-size:1rem;color:#38bdf8;margin-bottom:8px}.geofence-close{border:1px solid #475569;background:#1e293b;color:#fff;border-radius:7px;width:34px;height:34px;font-size:1rem;font-weight:800;cursor:pointer}.geofence-panel p{font-size:.78rem;color:#cbd5e1;line-height:1.35;margin-bottom:10px}.geofence-panel input{width:100%;padding:9px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;margin-bottom:8px}.geofence-actions{display:flex;gap:6px;flex-wrap:wrap}.geofence-actions button{border:0;border-radius:7px;padding:8px 10px;font-weight:700;cursor:pointer}.gf-primary{background:#38bdf8;color:#07111d}.gf-save{background:#22c55e;color:#052e16}.gf-cancel{background:#475569;color:#fff}.gf-danger{background:#ef4444;color:#fff}.gf-list{max-height:180px;overflow:auto;margin-top:10px;border-top:1px solid #334155;padding-top:8px}.gf-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 0;border-bottom:1px solid #1f2937;font-size:.8rem}.gf-status{font-size:.75rem;color:#fbbf24;margin-top:8px}.geofence-drawing{cursor:crosshair!important}#geofence-sector-badge{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0f172aee;border:1px solid #38bdf8;border-radius:20px;padding:7px 14px;z-index:4900;font-size:.78rem;display:none}header{min-height:58px;padding:7px 12px;background:rgba(7,17,31,.96);border-bottom:1px solid rgba(56,189,248,.16)}.brand{gap:7px;font-size:1rem}#phone-clock{display:inline-flex;align-items:center;justify-content:center;margin-left:3px;padding:4px 6px;border-radius:7px;background:rgba(148,163,184,.10);border:1px solid rgba(148,163,184,.18);color:#dbeafe;font-size:.70rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}.header-icon-btn,.btn-header{min-width:43px;height:43px;border-radius:12px}#map-container{background:#dfe7ef}.map-floating-controls{top:16px;right:12px}.map-menu-button{width:50px;height:50px;border-radius:16px;background:rgba(7,17,31,.92);border:1px solid rgba(56,189,248,.85)}.btn-sos{left:14px;bottom:16px;width:58px;height:58px}#yadah-career-fab{bottom:102px!important;right:10px!important;gap:5px!important;transform:scale(.88);transform-origin:bottom right}.controls-panel{padding:8px 12px calc(9px + env(safe-area-inset-bottom,0px));gap:7px;background:rgba(7,17,31,.97);border-top:1px solid rgba(56,189,248,.15)}.channel-status{padding:4px 8px!important;font-size:.65rem!important;min-height:24px!important}.btn-ptt{height:62px!important;border-radius:14px}.yadah-wordmark{display:flex;justify-content:center;align-items:baseline;gap:.32em;margin:8px auto 16px;font-size:clamp(1.05rem,4.6vw,1.42rem)}.wordmark-transportes{font-weight:900;color:#f8fafc}.wordmark-yadah{font-weight:300;color:#55c5e8}.map-menu-separator{height:1px;background:rgba(148,163,184,.28);margin:5px 4px}#yadah-driver-assistant-toggle{background:#082f49;border-color:#22d3ee;color:#cffafe;min-width:132px}#yadah-driver-assistant-toggle.active{background:#075985;border-color:#7dd3fc}#yadah-driver-assistant-status{display:none;max-width:min(260px,82vw);padding:7px 10px;border:1px solid #334155;border-radius:9px;background:rgba(3,7,18,.96);color:#bae6fd;font-size:.68rem;font-weight:700;text-align:right}#yadah-driver-assistant-status.visible{display:block}</style>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+        body{background-color:#0b0f19;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+        #login-screen{position:fixed;inset:0;background:#0b0f19;z-index:4000;display:flex;flex-direction:column;padding:20px;overflow-y:auto}
+        .login-header{text-align:center;margin-bottom:16px}
+        .login-header h1{color:#38bdf8;font-size:1.4rem;margin-bottom:4px}
+        .login-header p{color:#94a3b8;font-size:0.85rem}
+        .grid-units{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:420px;margin:0 auto;width:100%;padding-bottom:30px}
+        .btn-unit-select{background:#1e293b;border:1px solid #334155;color:#f8fafc;padding:12px 6px;border-radius:10px;font-size:0.85rem;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+        .btn-unit-select.modulador{grid-column:span 2;background:#1e3a8a;border-color:#3b82f6;color:#dbeafe;font-size:1rem}
+        .btn-unit-select:active{background:#38bdf8;color:#0b0f19}
+        header{min-height:58px;padding:7px 12px;background:rgba(7,17,31,.96);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(56,189,248,.16);z-index:1000;flex-shrink:0}
+        .brand{display:flex;align-items:center;gap:7px;font-size:1rem;font-weight:700;color:#38bdf8;white-space:nowrap}
+        #phone-clock{display:inline-flex;align-items:center;justify-content:center;margin-left:3px;padding:4px 6px;border-radius:7px;background:rgba(148,163,184,.10);border:1px solid rgba(148,163,184,.18);color:#dbeafe;font-size:.70rem;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+        .header-actions{display:flex;gap:5px;align-items:center}
+        .btn-header{background:rgba(20,34,52,.88);border:1px solid rgba(148,163,184,.18);color:#dbeafe;min-width:43px;height:43px;padding:5px 9px;border-radius:12px;font-size:0.72rem;font-weight:600;cursor:pointer;white-space:nowrap}
+        #gps-lock-banner{background:#dc2626;color:#ffffff;padding:6px 12px;font-size:0.75rem;font-weight:700;display:none;align-items:center;justify-content:space-between;z-index:2200}
+        #fleet-summary-bar{background:#0f172a;border-bottom:1px solid #334155;padding:6px 12px;display:none;justify-content:space-between;align-items:center;font-size:0.75rem;cursor:pointer;z-index:999}
+        .badge-stat{padding:2px 6px;border-radius:4px;font-weight:bold}
+        .badge-stat.online{background:rgba(56,189,248,0.2);color:#38bdf8}
+        .badge-stat.stopped{background:rgba(245,158,11,0.2);color:#f59e0b}
+        .badge-stat.offline{background:rgba(148,163,184,0.2);color:#94a3b8}
+        .badge-stat.at-base{background:rgba(56,189,248,0.2);color:#38bdf8}
+        #fleet-list-drawer{position:fixed;top:0;left:0;width:320px;height:100vh;height:100dvh;background:#111827;border-right:2px solid #38bdf8;z-index:3500;display:none;flex-direction:column;box-shadow:4px 0 20px rgba(0,0,0,0.8)}
+        .drawer-header{padding:14px;background:#030712;border-bottom:1px solid #1f2937;display:flex;justify-content:space-between;align-items:center;color:#38bdf8;font-weight:800;font-size:0.95rem}
+        .fleet-items-container{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+        .unit-card-row{background:#1e293b;border:1px solid #334155;border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+        #map-container{flex:1;width:100%;position:relative;overflow:hidden;background-color:#dfe7ef}
+        #map{width:100%;height:100%}
+        .map-night-mode .maplibregl-canvas{filter:invert(90%) hue-rotate(180deg) brightness(85%) contrast(110%)}
+        .map-floating-controls{position:absolute;top:16px;right:12px;z-index:2500}
+        .map-menu-button{width:50px;height:50px;border-radius:16px;background:rgba(7,17,31,.92);border:1px solid rgba(56,189,248,.85);color:#f8fafc;font-size:1.45rem;display:flex;align-items:center;justify-content:center;cursor:pointer}
+        .map-menu-button.active{background:#38bdf8;color:#07111f}
+        .map-options-menu{position:absolute;top:56px;right:0;width:224px;background:rgba(7,17,31,.96);border:1px solid rgba(56,189,248,.24);border-radius:16px;padding:8px;display:none;flex-direction:column;gap:5px}
+        .map-options-menu.open{display:flex}
+        .map-options-menu .btn-float-action{width:100%;height:44px;border-radius:11px;border:1px solid rgba(148,163,184,.14);background:rgba(15,28,46,.9);color:#e2e8f0;font-size:0.82rem;font-weight:700;display:flex;align-items:center;justify-content:flex-start;gap:10px;padding:9px 11px;cursor:pointer}
+        .map-options-menu .btn-float-action.btn-float-exit{background:#2a1115;border-color:#7f1d1d;color:#fecaca}
+        .map-menu-separator{height:1px;background:rgba(148,163,184,.28);margin:5px 4px}
+        .controls-panel{background:rgba(7,17,31,.97);padding:8px 12px calc(9px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:7px;border-top:1px solid rgba(56,189,248,.15);z-index:1000;flex-shrink:0}
+        .status-bar{display:flex;justify-content:space-between;font-size:0.69rem;color:#9fb0c3}
+        .status-active{color:#67e8f9;font-weight:800}
+        .status-warning{color:#ef4444;font-weight:700}
+        .channel-status{background:rgba(2,6,23,.82);text-align:center;padding:4px 8px;border-radius:10px;font-size:0.65rem;font-weight:700;color:#a9b7c8;border:1px solid rgba(148,163,184,.15);min-height:24px}
+        .channel-status.transmitting{background:#b91c1c;color:#ffffff;border-color:#ef4444}
+        .channel-status.receiving{background:#0369a1;color:#ffffff;border-color:#38bdf8}
+        .btn-ptt{width:100%;height:62px;background:linear-gradient(180deg,rgba(12,30,48,.98),rgba(5,17,30,.98));border:1px solid rgba(56,189,248,.88);border-radius:14px;color:#67e8f9;font-size:0.93rem;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:none}
+        .btn-ptt.active{background:#38bdf8;color:#06111d}
+        .btn-ptt.gps-disabled{background:#1e293b !important;border-color:#475569 !important;color:#64748b !important;opacity:0.65}
+        .car-marker-container{display:flex;flex-direction:column;align-items:center;cursor:pointer}
+        .car-badge{background:#030712;border:1px solid #38bdf8;color:#f8fafc;font-size:0.68rem;font-weight:800;padding:2px 6px;border-radius:4px;margin-bottom:2px;white-space:nowrap;text-align:center}
+        #yadah-career-stack{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:3925;width:min(320px,86vw);max-height:48vh;overflow-y:auto;padding:7px;background:#05070B;border:1px solid #22d3ee;border-radius:12px 0 0 12px;display:none;flex-direction:column;gap:5px;transition:right .25s ease}
+        #yadah-career-stack.closed{right:-340px}
+        #yadah-career-tab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:3927;width:36px;min-height:112px;padding:8px 4px;background:rgba(5,7,11,.85);color:#fff;border:1px solid #22d3ee;border-right:none;border-radius:12px 0 0 12px;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;cursor:pointer;font-size:.66rem;font-weight:900;letter-spacing:.08em}
+        #yadah-career-tab .yc-tab-label{writing-mode:vertical-rl;transform:rotate(180deg)}
+        #yadah-career-tab .yc-tab-count{min-width:20px;height:20px;border-radius:999px;background:#f59e0b;color:#05070b;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:900}
+        .yc-card{background:rgba(3,7,18,.96);border:1px solid #38bdf8;border-radius:11px;padding:9px 10px;color:#e2e8f0;font-size:0.78rem}
+        .yc-card button{margin-top:7px;width:100%;border:0;border-radius:7px;padding:8px;font-weight:900;cursor:pointer;background:#0284c7;color:#fff}
+        #yadah-career-modal{position:fixed;inset:0;z-index:3900;background:rgba(0,0,0,.72);display:none;align-items:flex-end;justify-content:center}
+        .yc-modal-card{width:min(520px,100%);background:#111827;border-top:2px solid #38bdf8;border-radius:16px 16px 0 0;padding:16px}
+        .yc-input{width:100%;padding:11px 12px;background:#030712;color:#fff;border:1px solid #334155;border-radius:8px}
+        #yc-place-dropdown{background:#0b1220;border:1px solid #334155;border-radius:8px;margin-top:4px;max-height:140px;overflow-y:auto;display:none}
+        .yc-place-item{padding:8px 10px;font-size:0.8rem;color:#e2e8f0;border-bottom:1px solid #1f2937;cursor:pointer}
+        .yc-place-item:hover{background:#1e293b}
+        .yc-actions{display:flex;gap:8px;margin-top:12px}
+        .yc-actions button{flex:1;padding:10px;border:0;border-radius:8px;font-weight:900;cursor:pointer}
+        .yc-submit{background:#0284c7;color:#fff}
+        .yc-secondary{background:#374151;color:#e2e8f0}
+        .geofence-panel{position:fixed;right:12px;top:70px;width:min(340px,calc(100vw - 24px));background:#111827;border:1px solid #38bdf8;border-radius:12px;z-index:5000;display:none;padding:14px;color:#e2e8f0}
+        .geofence-panel.open{display:block}
+        .yadah-wordmark{display:flex;justify-content:center;gap:.32em;margin:8px auto 16px;font-size:1.3rem}
+        .wordmark-transportes{font-weight:900;color:#f8fafc}
+        .wordmark-yadah{font-weight:300;color:#55c5e8}
+    </style>
 </head>
 <body>
-<div id="client-tracking-screen">
-    <div class="client-header" id="client-header-title">🚘 Tu vehículo en camino - Yadah Fleet</div>
-    <div class="client-map" id="client-map"></div>
-</div>
-<div id="fleet-list-drawer">
-    <div class="drawer-header">
-        <span>🛰️ Supervisión de Flota · Estado en Vivo</span>
-        <span style="cursor:pointer; color:#94a3b8;" onclick="toggleFleetDrawer(false)">✕</span>
-    </div>
-    <div class="fleet-items-container" id="fleet-items-list"></div>
-</div>
-<div id="gps-lock-banner">
-    <span>⚠ GPS DENEGADO O APAGADO. Active la ubicación para el seguimiento.</span>
-</div>
-<div id="map-context-menu">
-    <div class="menu-title" id="menu-title-text">📍 Opción de Ubicación</div>
-    <button class="btn-ctx btn-ctx-nav" id="btn-ctx-action" onclick="ctxNavigateAction()">🚀 Ir a este lugar</button>
-    <button class="btn-ctx" id="btn-ctx-save" onclick="ctxSaveAction()" style="background:#38bdf8;color:#030712;">📍 Guardar este punto</button>
-    <button class="btn-ctx btn-ctx-assign" id="btn-ctx-assign" onclick="ctxAssignAction()" style="display:none;">🎯 Asignar a Móvil & Compartir...</button>
-    <button class="btn-ctx btn-ctx-cancel" onclick="closeContextMenu()">Cancelar</button>
-</div>
-<div id="sos-alert-banner">
-    <span id="sos-banner-text">🚨 ¡ALERTA SOS ACTIVA!</span>
-    <div style="display:flex; gap:6px;">
-        <button style="background:#38bdf8; color:#030712; border:none; padding:4px 8px; font-weight:800; border-radius:4px; cursor:pointer;" onclick="locateActiveSOS()">Ubicar 🎯</button>
-        <button style="background:#ffffff; color:#dc2626; border:none; padding:4px 8px; font-weight:800; border-radius:4px; cursor:pointer;" onclick="silenceSOS()">Silenciar</button>
-    </div>
-</div>
-<div id="nav-search-bar">
-    <button id="mobile-search-toggle" class="mobile-search-toggle" type="button" aria-label="Abrir buscador" onclick="openMobileSearch(event)">🔍</button>
-    <div class="search-input-box">
-        <input type="text" id="input-destination" placeholder="Escribe el destino, negocio o enlace Google Maps..." oninput="handleSearchInput(this.value)" autocomplete="off" />
-        <button class="search-submit" onclick="prepareRouteDestination()">Buscar 🔍</button>
-        <button class="search-close" type="button" aria-label="Cerrar buscador" onclick="closeMobileSearch(event)">✕</button>
-    </div>
-    <div id="search-suggestions"></div>
-    <div class="nav-route-info" id="nav-route-info">
-        <span id="lbl-route-stats">Destino seleccionado</span>
-        <div id="nav-route-choices" style="display:none;gap:6px;flex-wrap:wrap;"></div>
-        <div class="nav-route-actions">
-            <button class="btn-nav-action btn-nav-start" onclick="startNavigationMatch()">¡Dar Marcha! 🚀</button>
-            <button class="btn-nav-action btn-nav-cancel" onclick="cancelNavigation()">Cancelar ✕</button>
-        </div>
-    </div>
-</div>
-<div id="vehicle-history-card">
-    <div class="vh-header">
-        <span id="vh-unit-name">Móvil</span>
-        <span style="cursor:pointer; color:#94a3b8; font-size:1.1rem;" onclick="closeVehicleHistory()">✕</span>
-    </div>
-    <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:6px;">Recorrido de las últimas 24 horas (podés elegir otro período):</div>
-    <div id="vh-range-options" style="display:grid; grid-template-columns:1fr; gap:7px; margin:6px 0 9px;">
-        <label style="font-size:0.72rem; color:#cbd5e1; display:flex; flex-direction:column; gap:5px;">Mostrar período
-            <select id="vh-history-duration" style="width:100%; box-sizing:border-box; background:#0b1220; color:#e2e8f0; border:1px solid #334155; border-radius:8px; padding:10px;">
-                <option value="24" selected>Últimas 24 horas</option>
-            </select>
-        </label>
-    </div>
-    <div class="vh-actions">
-        <button class="btn-vh btn-vh-apply" onclick="applyVehicleHistory()">Ver Recorrido 🗺️</button>
-        <button class="btn-vh btn-vh-apply" onclick="shareVehicleTrackingLink()">Compartir recorrido 📲</button>
-        <button class="btn-vh btn-vh-summary" onclick="toggleVehicleCareerSummary()">Resumen de carreras 📊</button>
-    </div>
-    <div id="vh-status-info" style="font-size:0.7rem; color:#0284c7; text-align:center; margin-top:4px;"></div>
-    <div id="vh-career-summary" style="display:none; max-height:230px; overflow-y:auto; margin-top:6px; padding:10px; border:1px solid #334155; border-radius:8px; background:#0b1220; color:#e2e8f0; font-size:.75rem;"></div>
-</div>
+
 <div id="login-screen">
     <div class="login-header">
-        <div class="yadah-wordmark" aria-label="Transportes Yadah"><span class="wordmark-transportes">TRANSPORTES</span> <span class="wordmark-yadah">YADAH</span></div>
+        <div class="yadah-wordmark"><span class="wordmark-transportes">TRANSPORTES</span> <span class="wordmark-yadah">YADAH</span></div>
         <h1>YADAH PTT</h1>
-        <p>Selecciona tu terminal de despacho (Clave requerida)</p>
+        <p>Selecciona tu terminal de despacho</p>
     </div>
     <div class="grid-units">
         <button class="btn-unit-select modulador" onclick="solicitarAccesoPerfil('Modulador')"><span>🏢</span> Modulador / Base Central</button>
         <button class="btn-unit-select modulador" style="background:#064e3b;border-color:#10b981;color:#d1fae5" onclick="solicitarAccesoPerfil('Administrador Pro')"><span>🛡️</span> Admin</button>
-        <button class="btn-unit-select clientes" onclick="solicitarAccesoPerfil('Clientes')"><span>👥</span> Clientes / Cola de Base</button>
         <button class="btn-unit-select" onclick="solicitarAccesoPerfil('Móvil 01')"><span>🚘</span> Móvil 01</button>
         <button class="btn-unit-select" onclick="solicitarAccesoPerfil('Móvil 02')"><span>🚘</span> Móvil 02</button>
         <button class="btn-unit-select" onclick="solicitarAccesoPerfil('Móvil 03')"><span>🚘</span> Móvil 03</button>
@@ -103,94 +108,92 @@
         <button class="btn-unit-select" onclick="solicitarAccesoPerfil('Móvil 14')"><span>🚘</span> Móvil 14</button>
     </div>
 </div>
-<div id="client-queue-screen" aria-live="polite">
-    <div class="cq-header"><div class="cq-brand">👥 Clientes / Cola de Base</div><div class="cq-subtitle">Clientes esperando en la sala</div></div>
-    <div id="client-queue-list"></div>
-    <button class="cq-logout" type="button" onclick="logoutUnit()">Salir</button>
+
+<div id="gps-lock-banner"><span>⚠ GPS DENEGADO O APAGADO. Active la ubicación para el seguimiento.</span></div>
+
+<div id="fleet-list-drawer">
+    <div class="drawer-header">
+        <span>🛰️ Supervisión de Flota · Estado en Vivo</span>
+        <span style="cursor:pointer;color:#94a3b8" onclick="toggleFleetDrawer(false)">✕</span>
+    </div>
+    <div class="fleet-items-container" id="fleet-items-list"></div>
 </div>
+
 <header>
     <div class="brand">
-        <span>📻</span> <span class="brand-title">Yadah PTT</span><span id="phone-clock" aria-label="Hora del teléfono" title="Hora local del teléfono">--:--</span>
+        <span>📻</span> <span class="brand-title">Yadah PTT</span><span id="phone-clock">--:--</span>
     </div>
     <div class="header-actions">
-        <button class="btn-header header-icon-btn driver-view-top-btn" id="btn-view-top" type="button" title="Explorar mapa desde arriba" aria-label="Explorar mapa desde arriba" style="display:none;" onclick="toggleDriverView()">⬇️</button>
-        <button class="btn-header header-icon-btn" id="btn-audio-mode" type="button" aria-label="Control de audio" aria-pressed="false" title="" style="width:38px;min-width:38px;padding:0;position:relative"><span id="audio-mode-track" style="display:block;width:25px;height:14px;border-radius:10px;background:#38bdf8;margin:auto;position:relative"><span id="audio-mode-knob" style="position:absolute;top:2px;left:13px;width:10px;height:10px;border-radius:50%;background:#0b0f19"></span></span></button>
-        <button class="btn-header header-icon-btn" id="message-inbox-btn" type="button" title="Mensajes y notas de voz" onclick="openMessageInbox()">💬<span class="header-badge" id="missed-message-count">0</span></button>
-        <button class="btn-header" id="btn-toggle-fleet" onclick="toggleFleetDrawer(true)" style="display:none; border-color:#38bdf8; color:#38bdf8;" aria-hidden="true" tabindex="-1">📋 Flota</button>
+        <button class="btn-header" id="btn-toggle-fleet" onclick="toggleFleetDrawer(true)" style="border-color:#38bdf8;color:#38bdf8">📋 Flota</button>
     </div>
 </header>
+
 <div id="fleet-summary-bar" onclick="toggleFleetDrawer(true)">
     <span>🏢 <b>Supervisión Flota:</b></span>
-    <span><span class="badge-stat online" id="stat-online">0 En línea</span></span>
-    <span><span class="badge-stat at-base" id="stat-base">0 En Base</span></span>
-    <span><span class="badge-stat stopped" id="stat-stopped">0 Detenidos</span></span>
-    <span><span class="badge-stat offline" id="stat-offline">14 Apagados</span></span>
+    <span class="badge-stat online" id="stat-online">0 En línea</span>
+    <span class="badge-stat at-base" id="stat-base">0 En Base</span>
+    <span class="badge-stat stopped" id="stat-stopped">0 Detenidos</span>
+    <span class="badge-stat offline" id="stat-offline">14 Apagados</span>
 </div>
+
 <div id="map-container">
     <div id="map"></div>
-    <button class="btn-sos" id="btn-sos" title="Botón de Pánico SOS" onclick="triggerSOS()">🚨</button>
-    <div class="map-floating-controls" id="map-options-wrapper">
-        <button class="map-menu-button" id="btn-map-options" type="button" title="Opciones del mapa" aria-label="Abrir menú de opciones">☰</button>
-        <div class="map-options-menu" id="map-options-menu" aria-label="Opciones">
-            <button class="btn-float-action" id="btn-geofences" title="Administrar geocercas"><span class="option-icon">📍</span><span>Sectores / geocercas</span></button>
-            <button class="btn-float-action" id="btn-admin-profiles" title="Administrar perfiles" style="display:none"><span class="option-icon">👤</span><span>Eliminar / renombrar perfiles</span></button>
-            <button class="btn-float-action" id="btn-traffic-toggle" title="Tráfico en Vivo"><span class="option-icon">🚦</span><span>Ver tráfico</span></button>
-            <button class="btn-float-action" id="btn-theme-mode" title="Modo Día / Noche"><span class="option-icon">🌙</span><span>Modo noche</span></button>
-            <div class="map-menu-separator" role="separator" aria-hidden="true"></div>
-            <button class="btn-float-action btn-end-shift-action" id="btn-end-shift" title="Terminar turno"><span class="option-icon">⏹</span><span>Terminar turno</span></button>
-            <button class="btn-float-action btn-float-exit" id="btn-float-logout" title="Cambiar Perfil / Cerrar Sesión" onclick="logoutUnit(); closeMapOptions();"><span class="option-icon">🚪</span><span>Salir / cerrar sesión</span></button>
-            <button class="btn-float-action" id="btn-recenter" title="Re-centrar" style="display:none;"><span class="option-icon">🎯</span><span>Recentrar mapa</span></button>
-            <button class="btn-float-action" title="Acercar Zoom" onclick="zoomIn()" style="display:none;"><span class="option-icon">➕</span><span>Acercar</span></button>
-            <button class="btn-float-action" title="Alejar Zoom" onclick="zoomOut()" style="display:none;"><span class="option-icon">➖</span><span>Alejar</span></button>
-            <button class="btn-float-action" id="btn-fullscreen" title="Pantalla Completa" onclick="toggleFullScreen()" style="display:none;"><span class="option-icon">⛶</span><span>Pantalla completa</span></button>
-            <button class="btn-float-action" id="btn-unlock-base" title="Desbloquear para Mover Base" onclick="toggleBaseUnlock(); closeMapOptions();" style="display:none;"><span class="option-icon">🔒</span><span>Bloquear / mover base</span></button>
+    <div class="map-floating-controls">
+        <button class="map-menu-button" id="btn-map-options" type="button">☰</button>
+        <div class="map-options-menu" id="map-options-menu">
+            <button class="btn-float-action" id="btn-geofences"><span>📍</span><span>Sectores / geocercas</span></button>
+            <button class="btn-float-action" id="btn-theme-mode"><span>🌙</span><span>Modo noche</span></button>
+            <div class="map-menu-separator"></div>
+            <button class="btn-float-action btn-float-exit" onclick="logoutUnit();closeMapOptions();"><span>🚪</span><span>Salir / cerrar sesión</span></button>
         </div>
     </div>
 </div>
-<div id="yadah-career-stack" aria-live="polite"></div>
+
+<div id="yadah-career-stack"></div>
+<button id="yadah-career-tab" type="button" onclick="toggleCareerDrawer()">
+    <span id="yadah-career-tab-arrow">›</span>
+    <span class="yc-tab-label">CARRERAS</span>
+    <span class="yc-tab-count" id="yadah-career-tab-count">0</span>
+</button>
 <div id="yadah-career-fab">
     <button class="yc-btn primary" id="yc-new-btn" type="button">🚕 Carrera</button>
-    <button class="yc-btn history" id="yc-history-btn" type="button">📋 Carreras</button>
-    <button class="yc-btn" id="yadah-driver-assistant-toggle" type="button" aria-pressed="false">🎙️ Asistente</button>
-    <div id="yadah-driver-assistant-status" role="status" aria-live="polite">Asistente apagado</div>
+    <button class="yc-btn" id="yc-history-btn" type="button">📋 Carreras</button>
 </div>
+
 <div id="yadah-career-modal">
     <div class="yc-modal-card" onclick="event.stopPropagation()">
-        <div class="yc-modal-title"><span id="yc-modal-title">🚕 Nueva carrera</span><span class="yc-close" id="yc-close">✕</span></div>
+        <div style="display:flex;justify-content:space-between;color:#38bdf8;font-weight:900;margin-bottom:10px">
+            <span id="yc-modal-title">🚕 Nueva carrera</span>
+            <span id="yc-close" style="cursor:pointer">✕</span>
+        </div>
         <div id="yc-form-view">
-            <label class="yc-label" for="yc-place-input">¿Dónde quieren el carro?</label>
-            <div class="yc-input-row" style="position:relative"><input class="yc-input" id="yc-place-input" maxlength="120" autocomplete="off" placeholder="Ej.: Tabernáculo de las Conchitas"><button class="yc-mic" id="yc-mic" type="button" title="Hablar carrera" aria-label="Hablar carrera">🎙️</button><div id="yc-place-dropdown" style="display:none;position:absolute;left:0;right:52px;top:100%;z-index:9999;background:#fff;color:#111827;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:220px;overflow-y:auto"></div></div><div class="yc-voice-status" id="yc-voice-status" aria-live="polite"></div>
-            <div class="yc-actions"><button class="yc-secondary" id="yc-cancel">Cancelar</button><button class="yc-submit" id="yc-create">Crear carrera</button></div>
+            <input class="yc-input" id="yc-place-input" maxlength="120" placeholder="¿Dónde quieren el carro?" autocomplete="off">
+            <div id="yc-place-dropdown"></div>
+            <div class="yc-actions">
+                <button class="yc-secondary" id="yc-cancel">Cancelar</button>
+                <button class="yc-submit" id="yc-create">Crear carrera</button>
+            </div>
         </div>
         <div id="yc-history-view" style="display:none">
-            <div id="yadah-career-history-list"></div>
+            <div id="yadah-career-history-list" style="max-height:55vh;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
             <div class="yc-actions"><button class="yc-secondary" id="yc-history-close">Cerrar</button></div>
         </div>
     </div>
 </div>
-<div id="yadah-base-stack" aria-live="polite"></div>
-<div id="yadah-base-fab"><button class="yb-btn yb-menu-btn" id="yb-open-btn" type="button" aria-label="Abrir o cerrar Cola de Base" title="Abrir o cerrar Cola de Base">🏠</button></div>
-<div id="yadah-base-modal"><div class="yb-modal-card" onclick="event.stopPropagation()">
-    <div class="yb-modal-title"><span id="yb-modal-title">🏠 Cliente de base</span><span class="yb-close" id="yb-close">✕</span></div>
-    <div id="yb-add-view">
-        <div class="yb-floating-note">El mapa permanece visible mientras registras la carrera.</div>
-        <label class="yb-label" for="yb-destination">Destino</label>
-        <div style="position:relative"><input class="yb-input" id="yb-destination" maxlength="120" placeholder="Escribe el destino" autocomplete="off"><div id="yb-destination-dropdown" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:9999;background:#fff;color:#111827;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:220px;overflow-y:auto"></div></div>
-        <label class="yb-label" for="yb-price" style="margin-top:10px">Agregar precio</label>
-        <select class="yb-select" id="yb-price"><option value="1.00">$1.00</option><option value="1.50">$1.50</option><option value="2.00">$2.00</option><option value="2.50">$2.50</option><option value="3.00">$3.00</option><option value="3.50">$3.50</option><option value="4.00">$4.00</option><option value="__custom__">Otra cantidad…</option></select>
-        <input class="yb-input" id="yb-custom-price" type="number" min="0.01" max="999.99" step="0.01" placeholder="Escribe la cantidad, por ejemplo 4.50" style="display:none">
-        <div class="yb-actions yb-main-actions"><button class="yb-secondary" id="yb-cancel">Cancelar</button><button class="yb-submit" id="yb-add-queue">🏠 REGISTRAR CLIENTE</button></div>
+
+<div id="geofence-panel" class="geofence-panel">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h3>🗺️ Sectores / geocercas</h3>
+        <button type="button" id="gf-close" style="background:none;border:none;color:#94a3b8;font-size:1.1rem;cursor:pointer">✕</button>
     </div>
-    <div id="yb-assign-view" style="display:none"><div class="yb-label">Selecciona el motorista para esta salida</div><div class="yb-draft-summary" id="yb-draft-summary">—</div><div class="yb-unit-grid" id="yb-unit-grid"></div><div class="yb-actions"><button class="yb-secondary" id="yb-assign-cancel">Volver</button></div></div>
-</div></div>
-<div id="yadah-base-assignment" aria-live="assertive" style="display:none"><div class="yb-assignment-list" id="yb-assignment-list"></div></div>
-<div id="yadah-base-active" aria-live="polite" style="display:none"><div class="yb-active-list" id="yb-active-list"></div></div>
-<button id="yadah-career-tab" type="button" aria-label="Abrir carreras libres"><span id="yadah-career-tab-arrow">‹</span><span class="yadah-career-tab-label">CARRERAS</span><span id="yadah-career-tab-count">0</span></button>
-<button id="yadah-base-tab" type="button" aria-label="Abrir carreras asignadas de base"><span id="yadah-base-tab-arrow">›</span><span class="yadah-base-tab-label">BASE</span><span id="yadah-base-tab-count">0</span></button>
-<div id="yadah-base-notifications" aria-live="polite" aria-label="Carreras asignadas de base"></div>
+    <input id="geofence-name" type="text" placeholder="Nombre del sector" style="width:100%;padding:8px;margin-bottom:8px;background:#030712;color:#fff;border:1px solid #334155;border-radius:6px">
+    <button id="gf-save" style="width:100%;padding:8px;background:#0284c7;color:#fff;border:none;border-radius:6px;font-weight:700;cursor:pointer">Guardar sector</button>
+    <div id="gf-list" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:0.8rem"></div>
+</div>
+
 <div class="controls-panel">
     <div class="status-bar">
-        <span>Unidad: <b style="color:#38bdf8;" id="lbl-unit">--</b></span>
+        <span>Unidad: <b style="color:#38bdf8" id="lbl-unit">--</b></span>
         <span>GPS: <b id="lbl-gps-status" class="status-warning">Comprobando...</b></span>
         <span>Vel: <b class="status-active" id="lbl-speed">0 km/h</b></span>
         <span>Rumbo: <b class="status-active" id="lbl-heading">0°</b></span>
@@ -198,260 +201,15 @@
     <div class="channel-status" id="channel-status">● LISTO PARA RECIBIR AUDIOS</div>
     <button class="btn-ptt" id="btn-ptt"><span>🎙️</span> MANTENER PARA HABLAR</button>
 </div>
-<div id="history-modal" onclick="toggleHistory(false)">
-    <div class="history-card" onclick="event.stopPropagation()">
-        <div class="history-head">
-            <span>Últimas Transmisiones (24h)</span>
-            <span style="cursor:pointer; color:#94a3b8; font-size:1.1rem; padding:4px;" onclick="toggleHistory(false)">✕</span>
-        </div>
-        <div class="message-composer">
-            <div class="message-photo-preview" id="message-photo-preview">
-                <img id="message-photo-thumb" alt="Vista previa">
-                <span class="message-photo-name" id="message-photo-name"></span>
-                <button type="button" class="message-clear-photo" onclick="clearMessagePhoto()">✕</button>
-            </div>
-            <div class="message-text-row">
-                <div class="message-attach-wrap">
-                    <button type="button" id="message-plus-btn" class="message-plus-btn" aria-label="Adjuntar">+</button>
-                    <div id="message-attach-menu" class="message-attach-menu">
-                        <button type="button" class="message-attach-option" onclick="document.getElementById('message-photo-input').click();closeMessageAttachMenu()"><span>📷</span><span>Cámara o fotos</span></button>
-                        <button type="button" class="message-attach-option" onclick="sendCurrentLocationMessage();closeMessageAttachMenu()"><span>📍</span><span>Ubicación</span></button>
-                        <button type="button" class="message-attach-option" onclick="sendQuickAlertMessage();closeMessageAttachMenu()"><span>🔔</span><span>Alerta</span></button>
-                    </div>
-                </div>
-                <textarea id="message-text" class="message-text" maxlength="1000" placeholder="Escribe un mensaje..."></textarea>
-                <button type="button" class="message-send-btn" onclick="sendTextOrPhotoMessage()">Enviar</button>
-                <input id="message-photo-input" type="file" accept="image/*" style="display:none" onchange="handleMessagePhoto(this.files[0])">
-            </div>
-        </div>
-        <div class="history-list" id="history-list">
-            <p style="color:#64748b; font-size:0.85rem;">No hay transmisiones registradas.</p>
-        </div>
-        <div id="yadah-audio-controls" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 2px;">
-            <button type="button" id="yadah-audio-pause" class="btn-play-audio" style="padding:7px 10px">⏸ Pausar</button>
-            <button type="button" id="yadah-audio-speed" class="btn-play-audio" style="padding:7px 10px">1× Velocidad</button>
-            <button type="button" id="yadah-audio-loop" class="btn-play-audio" style="padding:7px 10px">⏮ Cola anterior: No</button>
-            <span id="yadah-audio-status" style="font-size:.68rem;color:#94a3b8">Control del audio seleccionado</span>
-        </div>
-    </div>
-</div>
-<div id="admin-profiles-panel" style="display:none;position:fixed;inset:5vh 12px auto;max-height:90vh;overflow:auto;z-index:5200;background:#0b1220;border:2px solid #10b981;border-radius:14px;padding:14px;color:#f8fafc;max-width:520px;margin:auto;left:0;right:0">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><h3 style="color:#6ee7b7;font-size:1rem">🛡️ Administración de perfiles</h3><button id="admin-profiles-close" style="padding:7px 10px;border:0;border-radius:7px;background:#334155;color:#fff;font-weight:800">Cerrar ✕</button></div>
-    <div id="admin-profiles-list" style="display:flex;flex-direction:column;gap:8px"></div>
-</div>
-<div id="geofence-panel" class="geofence-panel">
-    <div class="geofence-head"><h3>🗺️ Sectores / geocercas</h3><button type="button" class="geofence-close" id="gf-close">✕</button></div>
-    <div id="gf-admin-note" style="font-size:.72rem;color:#94a3b8;padding:5px 0 8px">Los permisos se aplican según el perfil.</div>
-    <button class="gf-primary" id="gf-base-range" style="width:100%;margin:7px 0">🏢 Definir rango de Base Central</button>
-    <input id="geofence-name" type="text" maxlength="40" placeholder="Nombre del sector (ej. Las Marías)">
-    <div class="geofence-actions">
-        <button class="gf-primary" id="gf-new">＋ Nuevo sector</button>
-        <button class="gf-save" id="gf-finish" disabled>✓ Cerrar y guardar</button>
-        <button class="gf-cancel" id="gf-cancel">Cancelar</button>
-    </div>
-    <div id="gf-status" class="gf-status">Listo.</div>
-    <div id="gf-list" class="gf-list"></div>
-</div>
-<div id="geofence-sector-badge"></div>
 
 <script>
-    const urlParams = new URLSearchParams(window.location.search);
-    const trackingUnit = urlParams.get('track');
+    const BROKER_URI = 'wss://broker.emqx.io:8084/mqtt';
+    const TOPIC_GPS = 'yadah/radio/flota/gps';
+    const TOPIC_STATUS = 'yadah/radio/flota/status';
+    const TOPIC_VOICE_CLIP = 'yadah/radio/flota/voice_clip_v2';
+    const TOPIC_CAREERS = 'yadah/radio/flota/careers_v1';
 
-    if (trackingUnit) {
-      document.getElementById('login-screen').style.display = 'none';
-      document.getElementById('client-tracking-screen').style.display = 'flex';
-      document.querySelector('header').style.display = 'none';
-      document.getElementById('map-container').style.display = 'none';
-      document.querySelector('.controls-panel').style.display = 'none';
-
-      window.addEventListener('DOMContentLoaded', () => {
-        document.getElementById('client-header-title').textContent = `🚘 Siguiendo a: ${trackingUnit}`;
-        const clientMap = new maplibregl.Map({
-          container: 'client-map',
-          style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
-          center: [-89.3562, 13.7242],
-          zoom: 16
-        });
-        let clientMarker = null;
-        const clientMqtt = mqtt.connect('wss://broker.emqx.io:8084/mqtt', { clientId: 'client_' + Math.random().toString(16).substring(2,8) });
-        clientMqtt.on('connect', () => clientMqtt.subscribe('yadah/radio/flota/gps'));
-        clientMqtt.on('message', (top, msg) => {
-          try {
-            const data = JSON.parse(msg.toString());
-            if (data.unit === trackingUnit && data.lat && data.lon) {
-              const coords = [data.lon, data.lat];
-              if (!clientMarker) {
-                const el = document.createElement('div');
-                el.style.fontSize = '2.2rem';
-                el.innerHTML = '🚗';
-                clientMarker = new maplibregl.Marker({ element: el }).setLngLat(coords).addTo(clientMap);
-                clientMap.flyTo({ center: coords, zoom: 17 });
-              } else {
-                clientMarker.setLngLat(coords);
-                clientMap.panTo(coords, { duration: 500 });
-              }
-            }
-          } catch(e){}
-        });
-      });
-    }
-
-    let db = null;
-    const DB_NAME = 'YadahFleetDB';
-    const STORE_NAME = 'gps_points';
-    function initDatabase() {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = (e) => {
-        const database = e.target.result;
-        if (!database.objectStoreNames.contains(STORE_NAME)) {
-          const store = database.createObjectStore(STORE_NAME, { autoIncrement: true });
-          store.createIndex('unit_time', ['unit', 'timestamp']);
-          store.createIndex('timestamp', 'timestamp');
-        }
-      };
-      request.onsuccess = (e) => { db = e.target.result; cleanOldTelemetry(); };
-    }
-    function savePointToDB(unit, lon, lat, speed, heading) {
-      if (!db) return;
-      const tx = db.transaction([STORE_NAME], 'readwrite');
-      tx.objectStore(STORE_NAME).add({ unit, lon, lat, speed, heading, timestamp: Date.now() });
-    }
-    function cleanOldTelemetry() {
-      if (!db) return;
-      const oneDayAgo = Date.now() - (24 * 60 * 60 * 1000);
-      const tx = db.transaction([STORE_NAME], 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.index('timestamp').openCursor(IDBKeyRange.upperBound(oneDayAgo));
-      req.onsuccess = (e) => { const cursor = e.target.result; if (cursor) { store.delete(cursor.primaryKey); cursor.continue(); } };
-    }
-    if (!trackingUnit) initDatabase();
-
-    const INTENTOS_KEY = 'yadah_intentos_perfiles';
-    const BLOQUEO_KEY = 'yadah_bloqueo_perfiles';
-    function obtenerIntentosYBloqueos() {
-      try { return { intentos: JSON.parse(localStorage.getItem(INTENTOS_KEY) || '{}'), bloqueos: JSON.parse(localStorage.getItem(BLOQUEO_KEY) || '{}') }; }
-      catch (e) { return { intentos: {}, bloqueos: {} }; }
-    }
-    function guardarIntentosYBloqueos(intentos, bloqueos) {
-      localStorage.setItem(INTENTOS_KEY, JSON.stringify(intentos));
-      localStorage.setItem(BLOQUEO_KEY, JSON.stringify(bloqueos));
-    }
-    function solicitarAccesoPerfil(id) {
-      const ahora = Date.now();
-      const { intentos, bloqueos } = obtenerIntentosYBloqueos();
-      if (bloqueos[id] && ahora < bloqueos[id]) {
-        const minutosRestantes = Math.ceil((bloqueos[id] - ahora) / 60000);
-        alert(`🔒 El perfil de "${id}" está bloqueado temporalmente.\nIntente de nuevo en ${minutosRestantes} minutos.`);
-        return;
-      }
-      const passIngresada = prompt(`🔐 Ingrese la contraseña de seguridad para [ ${id} ]:`);
-      if (passIngresada === null) return;
-      const clavesGuardadas = JSON.parse(localStorage.getItem('yadah_profile_passwords_v1') || '{}');
-      const claveCorrecta = Object.prototype.hasOwnProperty.call(clavesGuardadas, id) ? clavesGuardadas[id] : (id === 'Administrador Pro' ? '9519' : '2021');
-      if (passIngresada === claveCorrecta) {
-        intentos[id] = 0; delete bloqueos[id];
-        guardarIntentosYBloqueos(intentos, bloqueos);
-        selectUnit(id);
-      } else {
-        intentos[id] = (intentos[id] || 0) + 1;
-        const restantes = 3 - intentos[id];
-        if (intentos[id] >= 3) {
-          bloqueos[id] = ahora + (15 * 60 * 1000);
-          guardarIntentosYBloqueos(intentos, bloqueos);
-          alert(`🚨 Demasiados intentos fallidos en "${id}". Bloqueado por 15 minutos.`);
-        } else {
-          guardarIntentosYBloqueos(intentos, bloqueos);
-          alert(`❌ Contraseña incorrecta. Te quedan ${restantes} intentos.`);
-        }
-      }
-    }
-
-    let contextMenuCoords = null, tempContextMarker = null, contextMenuMode = 'nav';
-    function getCustomPOIs() { try { return JSON.parse(localStorage.getItem('yadah_custom_pois') || '[]'); } catch (e) { return []; } }
-    function saveAllPOIs(pois, broadcast = true) {
-      localStorage.setItem('yadah_custom_pois', JSON.stringify(pois));
-      renderCustomPoiMarkers();
-      if (broadcast && mqttClient && mqttClient.connected) mqttClient.publish(TOPIC_POI, JSON.stringify({ action: 'sync', pois }), { retain: true, qos: 1 });
-    }
-    function closeContextMenu() {
-      document.getElementById('map-context-menu').style.display = 'none';
-      if (tempContextMarker) { tempContextMarker.remove(); tempContextMarker = null; }
-      contextMenuCoords = null;
-    }
-    function ctxNavigateAction() {
-      if (!contextMenuCoords) return;
-      const { lng, lat } = contextMenuCoords;
-      closeContextMenu();
-      pendingDestination = { lon: lng, lat, label: 'Punto seleccionado' };
-      setNavigationActionButtonsVisible(true);
-      lblRouteStats.textContent = '📍 Destino seleccionado. ¿Deseas iniciar marcha?';
-      navRouteInfo.style.display = 'flex';
-    }
-    function ctxSaveAction() {
-      if (!contextMenuCoords) return;
-      const { lng, lat } = contextMenuCoords;
-      closeContextMenu();
-      const placeName = prompt("📍 Nombre del nuevo punto o negocio local:");
-      if (placeName && placeName.trim().length > 0) {
-        const pois = getCustomPOIs();
-        pois.unshift({ id: 'poi_' + Date.now(), name: placeName.trim(), lon: lng, lat });
-        saveAllPOIs(pois, true);
-        alert(`✅ ¡Punto "${placeName.trim()}" sincronizado!`);
-      }
-    }
-    function ctxAssignAction() {
-      if (!contextMenuCoords || !isModulator()) return;
-      const { lng, lat } = contextMenuCoords;
-      closeContextMenu();
-      const unitListStr = ALL_UNITS.map((u, i) => `${i + 1}. ${u}`).join('\n');
-      const choice = prompt(`🎯 Selecciona el número de la unidad:\n\n${unitListStr}`);
-      if (choice) {
-        const index = parseInt(choice.trim()) - 1;
-        if (index >= 0 && index < ALL_UNITS.length) {
-          const targetUnit = ALL_UNITS[index];
-          const taskName = prompt(`📍 Referencia del destino para ${targetUnit}:`, "Punto asignado por Central");
-          if (taskName && taskName.trim() && mqttClient && mqttClient.connected) {
-            mqttClient.publish(TOPIC_ASSIGN, JSON.stringify({ targetUnit, lon: lng, lat, label: taskName.trim() }));
-            alert(`✅ ¡Destino enviado a ${targetUnit}!`);
-          }
-        }
-      }
-    }
-
-    let customPoiMarkers = [], poiClusterRefreshBound = false;
-    function renderCustomPoiMarkers() {
-      if (!map) return;
-      customPoiMarkers.forEach(m => m.remove());
-      customPoiMarkers = [];
-      const pois = getCustomPOIs().filter(p => Number.isFinite(Number(p.lon)) && Number.isFinite(Number(p.lat)));
-      if (!poiClusterRefreshBound) {
-        poiClusterRefreshBound = true;
-        map.on('moveend', renderCustomPoiMarkers);
-        map.on('zoomend', renderCustomPoiMarkers);
-      }
-      pois.forEach(poi => {
-        const container = document.createElement('div');
-        container.className = 'car-marker-container';
-        const pin = document.createElement('div');
-        pin.className = 'poi-zoom-pin poi-zoom-visible';
-        pin.textContent = '📍';
-        pin.title = poi.name;
-        container.appendChild(pin);
-        container.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (window.__yadahPoiPopup) window.__yadahPoiPopup.remove();
-          window.__yadahPoiPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, offset: 18 })
-            .setLngLat([poi.lon, poi.lat])
-            .setHTML(`<div style="font-weight:800;color:#0f172a;font-size:14px;">📍 ${String(poi.name).replace(/[<>&]/g,'')}</div>`)
-            .addTo(map);
-        });
-        customPoiMarkers.push(new maplibregl.Marker({ element: container }).setLngLat([poi.lon, poi.lat]).addTo(map));
-      });
-    }
-
-    let currentUnit = localStorage.getItem('yadah_terminal_id');
-    const isDriver = () => currentUnit && currentUnit !== 'Modulador' && currentUnit !== 'Clientes' && currentUnit !== 'Administrador Pro';
+    let currentUnit = localStorage.getItem('yadah_terminal_id') || '';
     const isModulator = () => currentUnit === 'Modulador' || currentUnit === 'Administrador Pro';
 
     const loginScreen = document.getElementById('login-screen');
@@ -460,782 +218,551 @@
     const lblHeading = document.getElementById('lbl-heading');
     const lblGpsStatus = document.getElementById('lbl-gps-status');
     const channelStatus = document.getElementById('channel-status');
-    const btnViewTop = document.getElementById('btn-view-top');
-    const btnThemeMode = document.getElementById('btn-theme-mode');
-    const btnTrafficToggle = document.getElementById('btn-traffic-toggle');
-    const btnSos = document.getElementById('btn-sos');
-    const btnToggleFleet = document.getElementById('btn-toggle-fleet');
-    const btnUnlockBase = document.getElementById('btn-unlock-base');
-    const mapContainer = document.getElementById('map-container');
-    const navSearchBar = document.getElementById('nav-search-bar');
-    const searchSuggestions = document.getElementById('search-suggestions');
-    const navRouteInfo = document.getElementById('nav-route-info');
-    const lblRouteStats = document.getElementById('lbl-route-stats');
+    const btnPtt = document.getElementById('btn-ptt');
+    const gpsLockBanner = document.getElementById('gps-lock-banner');
     const fleetSummaryBar = document.getElementById('fleet-summary-bar');
     const fleetListDrawer = document.getElementById('fleet-list-drawer');
-    const gpsLockBanner = document.getElementById('gps-lock-banner');
-    const btnPtt = document.getElementById('btn-ptt');
 
-    let firstPersonMode = false, driverMapExploreMode = false;
-    let isNightMode = localStorage.getItem('yadah_night_mode') === 'true';
-    let showTraffic = false, isSosActive = false;
-    let pendingDestination = null, gpsPermissionGranted = false, searchTimeout = null;
-    let baseUnlocked = false;
+    function updateClock() {
+        const el = document.getElementById('phone-clock');
+        if (!el) return;
+        el.textContent = new Date().toLocaleTimeString('es-SV', { hour: '2-digit', minute: '2-digit' });
+    }
+    setInterval(updateClock, 10000);
+    updateClock();
 
-    const TOPIC_STATUS = 'yadah/radio/flota/status';
-    const TOPIC_GPS = 'yadah/radio/flota/gps';
-    const TOPIC_POI = 'yadah/radio/flota/poi';
-    const TOPIC_ASSIGN = 'yadah/radio/flota/assign';
-    const TOPIC_VOICE_CLIP = 'yadah/radio/flota/voice_clip_v2';
-    const TOPIC_CAREERS = 'yadah/radio/flota/careers_v1';
+    let defaultBaseCoords = [-89.356200, 13.724208];
+    try { const s = localStorage.getItem('yadah_base_coords'); if (s) defaultBaseCoords = JSON.parse(s); } catch (_) {}
+
+    const map = new maplibregl.Map({
+        container: 'map',
+        maxPitch: 85,
+        pitchWithRotate: true,
+        dragRotate: true,
+        style: {
+            version: 8,
+            sources: { 'google-base': { type: 'raster', tiles: ['https://mt0.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'], tileSize: 256 } },
+            layers: [{ id: 'google-base-layer', type: 'raster', source: 'google-base', minzoom: 0, maxzoom: 22 }]
+        },
+        center: defaultBaseCoords,
+        zoom: 16
+    });
+
+    const ALL_UNITS = Array.from({ length: 14 }, (_, i) => `Móvil ${String(i + 1).padStart(2, '0')}`);
+    const fleetStatusMap = {};
+    const fleetMarkers = {};
+    ALL_UNITS.forEach(id => { fleetStatusMap[id] = { lastSeen: 0, speed: 0, lat: null, lon: null, state: 'offline' }; });
+
     let myLastCoords = null;
     let myHeading = 0;
     let mySpeed = 0;
     let initialCentering = false;
-    const fleetMarkers = {};
-    let defaultBaseCoords = [-89.356200, 13.724208];
-    try { const s = localStorage.getItem('yadah_base_coords'); if (s) defaultBaseCoords = JSON.parse(s); } catch (e) {}
+    let yadahGpsWatchId = null;
 
     function createVehicleMarkerElement(unitName) {
-      const container = document.createElement('div');
-      container.className = 'car-marker-container';
-      const badge = document.createElement('div');
-      badge.className = 'car-badge';
-      badge.innerHTML = `<div><strong>${unitName}</strong></div><div class="unit-speed-txt" style="font-size:0.6rem;color:#38bdf8;">0 km/h</div>`;
-      container.appendChild(badge);
-      const rotator = document.createElement('div');
-      rotator.className = 'car-svg-rotator';
-      rotator.innerHTML = `<svg viewBox="0 0 48 48" width="44" height="44"><ellipse cx="24" cy="24" rx="14" ry="21" fill="rgba(0,0,0,0.5)"/><rect x="13" y="6" width="22" height="36" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="2"/><path d="M16 15 L32 15 L29 20 L19 20 Z" fill="#38bdf8"/><rect x="16" y="21" width="16" height="12" rx="2" fill="#1f2937"/><path d="M18 34 L30 34 L29 37 L19 37 Z" fill="#38bdf8" opacity="0.8"/></svg>`;
-      container.appendChild(rotator);
-      return { container, rotator, badge };
+        const container = document.createElement('div');
+        container.className = 'car-marker-container';
+        const badge = document.createElement('div');
+        badge.className = 'car-badge';
+        badge.innerHTML = `<div><strong>${unitName}</strong></div><div class="unit-speed-txt" style="font-size:0.6rem;color:#38bdf8;">0 km/h</div>`;
+        container.appendChild(badge);
+        const rotator = document.createElement('div');
+        rotator.className = 'car-svg-rotator';
+        rotator.innerHTML = `<svg viewBox="0 0 48 48" width="44" height="44"><ellipse cx="24" cy="24" rx="14" ry="21" fill="rgba(0,0,0,0.5)"/><rect x="13" y="6" width="22" height="36" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="2"/><path d="M16 15 L32 15 L29 20 L19 20 Z" fill="#38bdf8"/><rect x="16" y="21" width="16" height="12" rx="2" fill="#1f2937"/><path d="M18 34 L30 34 L29 37 L19 37 Z" fill="#38bdf8" opacity="0.8"/></svg>`;
+        container.appendChild(rotator);
+        return { container, rotator, badge };
     }
 
     function updateVehicleOnMap(unitId, lon, lat, heading = 0, speed = 0) {
-      if (!map || !Number.isFinite(Number(lon)) || !Number.isFinite(Number(lat))) return;
-      const coords = [Number(lon), Number(lat)];
-      if (!fleetMarkers[unitId]) {
-        const { container, rotator, badge } = createVehicleMarkerElement(unitId);
-        fleetMarkers[unitId] = {
-          marker: new maplibregl.Marker({ element: container }).setLngLat(coords).addTo(map),
-          rotator,
-          badge
-        };
-      } else {
-        fleetMarkers[unitId].marker.setLngLat(coords);
-      }
-      const speedEl = fleetMarkers[unitId].badge?.querySelector('.unit-speed-txt');
-      if (speedEl) speedEl.textContent = `${Math.round(speed)} km/h`;
-      if (fleetMarkers[unitId].rotator && Number.isFinite(Number(heading))) {
-        fleetMarkers[unitId].rotator.style.transform = `rotate(${Math.round(heading)}deg)`;
-      }
-    }
-
-    const map = !trackingUnit ? new maplibregl.Map({
-      container: 'map',
-      maxPitch: 85,
-      pitchWithRotate: true,
-      dragRotate: true,
-      style: {
-        version: 8,
-        sources: { 'google-base': { type: 'raster', tiles: ['https://mt0.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'], tileSize: 256 } },
-        layers: [{ id: 'google-base-layer', type: 'raster', source: 'google-base', minzoom: 0, maxzoom: 22 }]
-      },
-      center: defaultBaseCoords,
-      zoom: 16.5
-    }) : null;
-
-    if (map) {
-      map.on('load', () => renderCustomPoiMarkers());
-      map.on('contextmenu', (e) => {
-        contextMenuCoords = e.lngLat;
-        const menu = document.getElementById('map-context-menu');
-        if (menu) menu.style.display = 'flex';
-        const btnAssign = document.getElementById('btn-ctx-assign');
-        if (btnAssign) btnAssign.style.display = isModulator() ? 'block' : 'none';
-      });
-    }
-
-    const mqttClient = !trackingUnit
-      ? mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
-          clientId: 'yadah_web_' + Math.random().toString(16).substring(2, 10),
-          clean: true,
-          reconnectPeriod: 2000
-        })
-      : null;
-
-    if (mqttClient) {
-      mqttClient.on('connect', () => {
-        mqttClient.subscribe([TOPIC_STATUS, TOPIC_GPS, TOPIC_POI, TOPIC_ASSIGN, TOPIC_VOICE_CLIP, TOPIC_CAREERS]);
-        if (currentUnit && currentUnit !== 'Clientes') {
-          mqttClient.publish(TOPIC_STATUS, JSON.stringify({ unit: currentUnit, status: 'online' }), { retain: true, qos: 1 });
-        }
-      });
-
-      mqttClient.on('message', (topic, message) => {
-        try {
-          const data = JSON.parse(message.toString());
-          if (topic === TOPIC_GPS && data.unit && Number.isFinite(Number(data.lat)) && Number.isFinite(Number(data.lon))) {
-            fleetStatusMap[data.unit] = {
-              ...(fleetStatusMap[data.unit] || {}),
-              lat: Number(data.lat),
-              lon: Number(data.lon),
-              speed: Number(data.speed || 0),
-              heading: Number(data.heading || 0),
-              lastSeen: Date.now(),
-              state: Number(data.speed || 0) > 2 ? 'online' : 'stopped'
+        if (!map || !Number.isFinite(Number(lon)) || !Number.isFinite(Number(lat))) return;
+        const coords = [Number(lon), Number(lat)];
+        if (!fleetMarkers[unitId]) {
+            const { container, rotator, badge } = createVehicleMarkerElement(unitId);
+            fleetMarkers[unitId] = {
+                marker: new maplibregl.Marker({ element: container }).setLngLat(coords).addTo(map),
+                rotator,
+                badge
             };
-            const label = data.unit === currentUnit ? `${data.unit} (Tú)` : data.unit;
-            updateVehicleOnMap(label, data.lon, data.lat, data.heading || 0, data.speed || 0);
-            refreshFleetSummaryAndList();
-          } else if (topic === TOPIC_VOICE_CLIP && data && data.sender && data.audio) {
-            if (window.YadahAndroid && typeof window.YadahAndroid.isRadioConnected === 'function' && window.YadahAndroid.isRadioConnected()) {
-              return;
-            }
-            if (data.sender !== currentUnit) {
-              playSimpleVoiceClip(data.sender, data.audio, data.mime || 'audio/webm');
-            }
-          } else if (topic === TOPIC_POI && data && Array.isArray(data.pois)) {
-            localStorage.setItem('yadah_custom_pois', JSON.stringify(data.pois));
-            renderCustomPoiMarkers();
-          } else if (topic === TOPIC_CAREERS && data) {
-            handleIncomingCareerMessage(data);
-          }
-        } catch (e) {}
-      });
-    }
-
-    // === RELOJ EN VIVO ===
-    function updatePhoneClock() {
-      const el = document.getElementById('phone-clock');
-      if (!el) return;
-      const now = new Date();
-      el.textContent = now.toLocaleTimeString('es-SV', { hour: '2-digit', minute: '2-digit', hour12: true });
-    }
-    updatePhoneClock();
-    setInterval(updatePhoneClock, 15000);
-
-    // === MENÚ DE OPCIONES (☰), MODO NOCHE Y TRÁFICO ===
-    const btnMapOptions = document.getElementById('btn-map-options');
-    const mapOptionsMenu = document.getElementById('map-options-menu');
-    if (btnMapOptions && mapOptionsMenu) {
-      btnMapOptions.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const isOpen = mapOptionsMenu.classList.toggle('open');
-        btnMapOptions.classList.toggle('active', isOpen);
-      });
-      document.addEventListener('click', (e) => {
-        if (!e.target.closest('#map-options-wrapper')) closeMapOptions();
-      });
-    }
-
-    function applyNightMode() {
-      if (mapContainer) mapContainer.classList.toggle('map-night-mode', isNightMode);
-      if (btnThemeMode) btnThemeMode.classList.toggle('active', isNightMode);
-    }
-    applyNightMode();
-    if (btnThemeMode) {
-      btnThemeMode.addEventListener('click', () => {
-        isNightMode = !isNightMode;
-        localStorage.setItem('yadah_night_mode', String(isNightMode));
-        applyNightMode();
-        closeMapOptions();
-      });
-    }
-
-    if (btnTrafficToggle) {
-      btnTrafficToggle.addEventListener('click', () => {
-        showTraffic = !showTraffic;
-        btnTrafficToggle.classList.toggle('active', showTraffic);
-        if (map && map.getSource('google-base')) {
-          const lyrs = showTraffic ? 'm,traffic' : 'm';
-          map.getSource('google-base').setTiles([`https://mt0.google.com/vt/lyrs=${lyrs}&x={x}&y={y}&z={z}`]);
+        } else {
+            fleetMarkers[unitId].marker.setLngLat(coords);
         }
-        closeMapOptions();
-      });
-    }
-
-    // === RESUMEN Y LISTA DE FLOTA ===
-    function refreshFleetSummaryAndList() {
-      const now = Date.now();
-      let online = 0, stopped = 0, offline = 0, atBase = 0;
-      const listEl = document.getElementById('fleet-items-list');
-      let html = '';
-      ALL_UNITS.forEach(u => {
-        const st = fleetStatusMap[u] || { state: 'offline', lastSeen: 0, speed: 0 };
-        const fresh = st.lastSeen && (now - st.lastSeen) < 60000;
-        let label = 'Apagado', color = '#94a3b8';
-        if (!fresh) { offline++; }
-        else if (st.speed > 2) { online++; label = `${Math.round(st.speed)} km/h`; color = '#38bdf8'; }
-        else { stopped++; label = 'Detenido'; color = '#f59e0b'; }
-        html += `<div class="unit-card-row" onclick="if(fleetStatusMap['${u}']?.lon){map.flyTo({center:[fleetStatusMap['${u}'].lon,fleetStatusMap['${u}'].lat],zoom:17});toggleFleetDrawer(false);}">
-          <div class="unit-card-info"><b>🚘 ${displayUnitName(u)}</b><div>${fresh ? 'En línea' : 'Sin señal'}</div></div>
-          <span style="color:${color};font-weight:800;font-size:.78rem">${label}</span>
-        </div>`;
-      });
-      const elOn = document.getElementById('stat-online'); if (elOn) elOn.textContent = `${online} En línea`;
-      const elBase = document.getElementById('stat-base'); if (elBase) elBase.textContent = `${atBase} En Base`;
-      const elStop = document.getElementById('stat-stopped'); if (elStop) elStop.textContent = `${stopped} Detenidos`;
-      const elOff = document.getElementById('stat-offline'); if (elOff) elOff.textContent = `${offline} Apagados`;
-      if (listEl) listEl.innerHTML = html;
-    }
-
-    // === GEOCERCAS / SECTORES ===
-    const GF_KEY = 'yadah_geofences_v1';
-    const geofencePanel = document.getElementById('geofence-panel');
-    function getSavedGeofences() {
-      try { return JSON.parse(localStorage.getItem(GF_KEY) || '[]'); } catch (_) { return []; }
-    }
-    function renderGeofenceList() {
-      const list = document.getElementById('gf-list');
-      if (!list) return;
-      const gfs = getSavedGeofences();
-      if (!gfs.length) { list.innerHTML = '<div style="font-size:.75rem;color:#94a3b8">No hay sectores guardados.</div>'; return; }
-      list.innerHTML = gfs.map((g, i) => `<div class="gf-item"><span>📍 ${g.name}</span><button class="gf-danger" onclick="deleteGeofence(${i})">✕</button></div>`).join('');
-    }
-    function deleteGeofence(idx) {
-      const gfs = getSavedGeofences();
-      gfs.splice(idx, 1);
-      localStorage.setItem(GF_KEY, JSON.stringify(gfs));
-      renderGeofenceList();
-    }
-    document.getElementById('btn-geofences')?.addEventListener('click', () => {
-      closeMapOptions();
-      if (geofencePanel) { geofencePanel.classList.add('open'); renderGeofenceList(); }
-    });
-    document.getElementById('gf-close')?.addEventListener('click', () => geofencePanel?.classList.remove('open'));
-    document.getElementById('gf-cancel')?.addEventListener('click', () => geofencePanel?.classList.remove('open'));
-    document.getElementById('gf-new')?.addEventListener('click', () => {
-      const nameInput = document.getElementById('geofence-name');
-      const statusEl = document.getElementById('gf-status');
-      const name = (nameInput?.value || '').trim();
-      if (!name) { if (statusEl) statusEl.textContent = 'Escribe un nombre para el sector.'; return; }
-      const gfs = getSavedGeofences();
-      gfs.push({ id: 'gf_' + Date.now(), name });
-      localStorage.setItem(GF_KEY, JSON.stringify(gfs));
-      if (nameInput) nameInput.value = '';
-      if (statusEl) statusEl.textContent = `Sector "${name}" guardado.`;
-      renderGeofenceList();
-    });
-
-    // === CARRERAS: BUSCADOR DE LUGARES GUARDADOS + VOZ AL RECIBIR PEDIDO ===
-    const CAREERS_KEY = 'yadah_careers_v2';
-    const announcedCareerIds = new Set();
-    function getCareers() {
-      try { return JSON.parse(localStorage.getItem(CAREERS_KEY) || '[]'); } catch (_) { return []; }
-    }
-    function saveCareers(arr) {
-      localStorage.setItem(CAREERS_KEY, JSON.stringify(arr.slice(0, 60)));
-      renderCareersUI();
-    }
-    function speakNewCareer(place) {
-      try {
-        if (!('speechSynthesis' in window) || !place) return;
-        const utter = new SpeechSynthesisUtterance(`Nuevo pedido en ${place}`);
-        utter.lang = 'es-SV';
-        utter.rate = 1.0;
-        window.speechSynthesis.speak(utter);
-      } catch (_) {}
-    }
-    function handleIncomingCareerMessage(msg) {
-      if (!msg || !msg.action) return;
-      const list = getCareers();
-      if (msg.action === 'create' && msg.career && msg.career.id) {
-        if (!list.some(c => c.id === msg.career.id)) {
-          list.unshift(msg.career);
-          saveCareers(list);
-          if (!announcedCareerIds.has(msg.career.id)) {
-            announcedCareerIds.add(msg.career.id);
-            speakNewCareer(msg.career.place);
-          }
+        const speedEl = fleetMarkers[unitId].badge?.querySelector('.unit-speed-txt');
+        if (speedEl) speedEl.textContent = `${Math.round(speed)} km/h`;
+        if (fleetMarkers[unitId].rotator && Number.isFinite(Number(heading))) {
+            fleetMarkers[unitId].rotator.style.transform = `rotate(${Math.round(heading)}deg)`;
         }
-      } else if (msg.action === 'accept' && msg.id) {
-        const c = list.find(x => x.id === msg.id);
-        if (c) { c.status = 'accepted'; c.driver = msg.driver || ''; saveCareers(list); }
-      } else if (msg.action === 'finish' && msg.id) {
-        const c = list.find(x => x.id === msg.id);
-        if (c) { c.status = 'done'; saveCareers(list); }
-      }
-    }
-    function renderCareersUI() {
-      const stack = document.getElementById('yadah-career-stack');
-      const tab = document.getElementById('yadah-career-tab');
-      const countEl = document.getElementById('yadah-career-tab-count');
-      const histEl = document.getElementById('yadah-career-history-list');
-      const list = getCareers();
-      const pending = list.filter(c => c.status !== 'done');
-      if (tab) tab.style.display = currentUnit ? 'flex' : 'none';
-      if (countEl) {
-        countEl.textContent = String(pending.length);
-        countEl.style.display = pending.length ? 'flex' : 'none';
-      }
-      if (stack) {
-        stack.innerHTML = pending.map(c => `<div class="yc-card">
-          <div class="yc-line"><span class="yc-place">📍 ${c.place}</span></div>
-          <div class="yc-state ${c.status === 'accepted' ? 'active' : ''}">${c.status === 'accepted' ? `Tomada por ${c.driver}` : 'Pendiente'}</div>
-          ${c.status === 'pending'
-            ? `<button onclick="acceptCareer('${c.id}')">Tomar carrera</button>`
-            : `<button class="cancel" onclick="finishCareer('${c.id}')">Finalizar</button>`}
-        </div>`).join('');
-      }
-      if (histEl) {
-        histEl.innerHTML = list.length
-          ? list.map(c => `<div class="yc-history-item"><div class="yc-history-main">📍 ${c.place}</div><div class="yc-history-meta">${c.status} ${c.driver ? '· ' + c.driver : ''}</div></div>`).join('')
-          : '<div class="yc-empty">No hay carreras registradas.</div>';
-      }
-    }
-    function acceptCareer(id) {
-      if (mqttClient && mqttClient.connected) {
-        mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'accept', id, driver: currentUnit || 'Móvil' }), { qos: 1 });
-      }
-    }
-    function finishCareer(id) {
-      if (mqttClient && mqttClient.connected) {
-        mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'finish', id }), { qos: 1 });
-      }
     }
 
-    const ycModal = document.getElementById('yadah-career-modal');
-    const ycPlaceInput = document.getElementById('yc-place-input');
-    const ycPlaceDropdown = document.getElementById('yc-place-dropdown');
-    document.getElementById('yc-new-btn')?.addEventListener('click', () => {
-      document.getElementById('yc-form-view').style.display = 'block';
-      document.getElementById('yc-history-view').style.display = 'none';
-      document.getElementById('yc-modal-title').textContent = '🚕 Nueva carrera';
-      if (ycModal) ycModal.style.display = 'flex';
-      if (ycPlaceInput) { ycPlaceInput.value = ''; ycPlaceInput.focus(); }
-    });
-    document.getElementById('yc-history-btn')?.addEventListener('click', () => {
-      document.getElementById('yc-form-view').style.display = 'none';
-      document.getElementById('yc-history-view').style.display = 'block';
-      document.getElementById('yc-modal-title').textContent = '📋 Historial de carreras';
-      renderCareersUI();
-      if (ycModal) ycModal.style.display = 'flex';
-    });
-    const closeCareerModal = () => { if (ycModal) ycModal.style.display = 'none'; if (ycPlaceDropdown) ycPlaceDropdown.style.display = 'none'; };
-    document.getElementById('yc-close')?.addEventListener('click', closeCareerModal);
-    document.getElementById('yc-cancel')?.addEventListener('click', closeCareerModal);
-    document.getElementById('yc-history-close')?.addEventListener('click', closeCareerModal);
-    document.getElementById('yadah-career-tab')?.addEventListener('click', () => {
-      const stack = document.getElementById('yadah-career-stack');
-      if (!stack) return;
-      stack.style.display = stack.style.display === 'flex' ? 'none' : 'flex';
-      stack.classList.remove('closed');
-      renderCareersUI();
+    const mqttClient = mqtt.connect(BROKER_URI, {
+        clientId: 'yadah_web_' + Math.random().toString(16).slice(2, 10),
+        clean: true,
+        reconnectPeriod: 2000
     });
 
-    if (ycPlaceInput && ycPlaceDropdown) {
-      const showSavedPoiSuggestions = () => {
-        const q = (ycPlaceInput.value || '').trim().toLowerCase();
-        const pois = getCustomPOIs().filter(p => !q || String(p.name || '').toLowerCase().includes(q));
-        if (!pois.length) { ycPlaceDropdown.style.display = 'none'; return; }
-        ycPlaceDropdown.innerHTML = pois.slice(0, 12).map(p =>
-          `<div style="padding:10px 12px;border-bottom:1px solid #e2e8f0;cursor:pointer;font-size:.86rem;font-weight:700" onclick="document.getElementById('yc-place-input').value='${String(p.name).replace(/'/g,'')}';document.getElementById('yc-place-dropdown').style.display='none';">📍 ${String(p.name)}</div>`
-        ).join('');
-        ycPlaceDropdown.style.display = 'block';
-      };
-      ycPlaceInput.addEventListener('input', showSavedPoiSuggestions);
-      ycPlaceInput.addEventListener('focus', showSavedPoiSuggestions);
-    }
-
-    document.getElementById('yc-create')?.addEventListener('click', () => {
-      const place = (ycPlaceInput?.value || '').trim();
-      if (!place) return;
-      const career = { id: 'c_' + Date.now(), place, status: 'pending', driver: '', by: currentUnit || 'Base', ts: Date.now() };
-      announcedCareerIds.add(career.id);
-      if (mqttClient && mqttClient.connected) {
-        mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'create', career }), { qos: 1 });
-      }
-      handleIncomingCareerMessage({ action: 'create', career });
-      closeCareerModal();
-    });
-
-    // === NUEVO RADIO LIMPIO POR CLIPS (SIN GOLPETEOS NI ECO) ===
-    let simpleRecorder = null, simpleStream = null, simpleChunks = [], isSimpleTalking = false;
-    const simplePlayQueue = [];
-    let isSimplePlaying = false;
-
-    function playSimpleVoiceClip(sender, base64, mime) {
-      simplePlayQueue.push({ sender, base64, mime });
-      drainSimplePlayQueue();
-    }
-
-    function drainSimplePlayQueue() {
-      if (isSimplePlaying || simplePlayQueue.length === 0) return;
-      const item = simplePlayQueue.shift();
-      isSimplePlaying = true;
-      if (channelStatus) {
-        channelStatus.textContent = `● ESCUCHANDO: ${item.sender}`;
-        channelStatus.className = 'channel-status receiving';
-      }
-      try {
-        const audio = new Audio(`data:${item.mime};base64,${item.base64}`);
-        const done = () => {
-          isSimplePlaying = false;
-          if (simplePlayQueue.length === 0 && channelStatus) {
-            channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
-            channelStatus.className = 'channel-status';
-          }
-          drainSimplePlayQueue();
-        };
-        audio.onended = done;
-        audio.onerror = done;
-        audio.play().catch(done);
-      } catch (e) {
-        isSimplePlaying = false;
-        drainSimplePlayQueue();
-      }
-    }
-
-    async function startSimplePTT(e) {
-      if (e) e.preventDefault();
-      if (isSimpleTalking || !currentUnit || currentUnit === 'Clientes') return;
-      try {
-        simpleStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-        simpleChunks = [];
-        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-          ? 'audio/webm;codecs=opus'
-          : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4');
-        simpleRecorder = new MediaRecorder(simpleStream, { mimeType: mime, audioBitsPerSecond: 24000 });
-        simpleRecorder.ondataavailable = (ev) => {
-          if (!ev.data || ev.data.size === 0) return;
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const res = String(reader.result || '');
-            const b64 = res.includes(',') ? res.split(',')[1] : '';
-            if (b64 && mqttClient && mqttClient.connected) {
-              mqttClient.publish(TOPIC_VOICE_CLIP, JSON.stringify({
-                sender: currentUnit,
-                mime,
-                audio: b64,
-                ts: Date.now()
-              }), { qos: 0 });
-            }
-          };
-          reader.readAsDataURL(ev.data);
-        };
-        simpleRecorder.onstop = () => {
-          if (simpleStream) { simpleStream.getTracks().forEach(t => t.stop()); simpleStream = null; }
-        };
-        simpleRecorder.start(450);
-        isSimpleTalking = true;
-        if (btnPtt) btnPtt.classList.add('active');
-        if (channelStatus) {
-          channelStatus.textContent = `● TRANSMITIENDO: ${currentUnit}`;
-          channelStatus.className = 'channel-status transmitting';
+    mqttClient.on('connect', () => {
+        mqttClient.subscribe([TOPIC_GPS, TOPIC_STATUS, TOPIC_VOICE_CLIP, TOPIC_CAREERS]);
+        if (currentUnit) {
+            mqttClient.publish(TOPIC_STATUS, JSON.stringify({ unit: currentUnit, status: 'online' }), { qos: 1, retain: true });
         }
-      } catch (err) {
-        isSimpleTalking = false;
-        if (channelStatus) {
-          channelStatus.textContent = '● PERMISO DE MICRÓFONO REQUERIDO';
-          channelStatus.className = 'channel-status blocked';
-        }
-      }
-    }
+    });
 
-    function stopSimplePTT(e) {
-      if (e) e.preventDefault();
-      if (!isSimpleTalking) return;
-      isSimpleTalking = false;
-      if (btnPtt) btnPtt.classList.remove('active');
-      if (channelStatus) {
-        channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
-        channelStatus.className = 'channel-status';
-      }
-      try { if (simpleRecorder && simpleRecorder.state !== 'inactive') simpleRecorder.stop(); } catch (err) {}
-    }
-
-    if (btnPtt) {
-      btnPtt.addEventListener('pointerdown', startSimplePTT);
-      btnPtt.addEventListener('pointerup', stopSimplePTT);
-      btnPtt.addEventListener('pointercancel', stopSimplePTT);
-      btnPtt.addEventListener('pointerleave', stopSimplePTT);
-    }
-
-    // Funciones auxiliares de UI referenciadas por botones HTML
-    function updateViewButtonUI() {}
-    function requestRouteToDestination() {}
-    function cancelNavigation() { if (navRouteInfo) navRouteInfo.style.display = 'none'; pendingDestination = null; }
-    function toggleFleetDrawer(show) { if (fleetListDrawer) fleetListDrawer.style.display = show ? 'flex' : 'none'; if (show) refreshFleetSummaryAndList(); }
-    function triggerSOS() { isSosActive = !isSosActive; if (btnSos) btnSos.classList.toggle('active', isSosActive); }
-    function locateActiveSOS() {}
-    function silenceSOS() { const b = document.getElementById('sos-alert-banner'); if (b) b.style.display = 'none'; }
-    function toggleDriverView() { driverMapExploreMode = !driverMapExploreMode; }
-    function openMessageInbox() { toggleHistory(true); }
-    function closeMapOptions() { document.getElementById('map-options-menu')?.classList.remove('open'); document.getElementById('btn-map-options')?.classList.remove('active'); }
-    function toggleBaseUnlock() { baseUnlocked = !baseUnlocked; }
-    function zoomIn() { if (map) map.zoomIn(); }
-    function zoomOut() { if (map) map.zoomOut(); }
-    function toggleFullScreen() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.(); else document.exitFullscreen?.(); }
-    function toggleHistory(show) { const m = document.getElementById('history-modal'); if (m) m.style.display = show ? 'flex' : 'none'; }
-    function sendTextOrPhotoMessage() {}
-
-    const ALL_UNITS = Array.from({ length: 14 }, (_, i) => `Móvil ${String(i + 1).padStart(2, '0')}`);
-    function displayUnitName(unitId) {
-      try { const cfg = JSON.parse(localStorage.getItem('yadah_admin_profile_settings_v1') || '{"names":{}}'); return (cfg.names && cfg.names[unitId]) || unitId; }
-      catch (_) { return unitId; }
-    }
-    const fleetStatusMap = {};
-    ALL_UNITS.forEach(id => { fleetStatusMap[id] = { lastSeen: 0, speed: 0, lat: null, lon: null, stoppedSince: null, state: 'offline', arrivalTime: null }; });
-
-    function parseGoogleMapsLink(inputStr) {
-      const matchGeo = inputStr.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-      if (matchGeo) return { lat: parseFloat(matchGeo[1]), lon: parseFloat(matchGeo[2]) };
-      const matchQuery = inputStr.match(/[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/);
-      if (matchQuery) return { lat: parseFloat(matchQuery[1]), lon: parseFloat(matchQuery[2]) };
-      return null;
-    }
-
-    function handleSearchInput(query) {
-      clearTimeout(searchTimeout);
-      if (!query || query.trim().length < 1) { searchSuggestions.style.display = 'none'; searchSuggestions.innerHTML = ''; return; }
-      const parsedGMap = parseGoogleMapsLink(query);
-      if (parsedGMap) {
-        searchSuggestions.innerHTML = `<div class="suggestion-item" onclick="selectSuggestion(${parsedGMap.lon}, ${parsedGMap.lat}, 'Ubicación de Google Maps compartida', false)">📍🔗 <b>Ubicación de Google Maps detectada</b></div>`;
-        searchSuggestions.style.display = 'flex';
-        return;
-      }
-      const qLower = query.toLowerCase();
-      const localPOIs = getCustomPOIs().filter(p => p.name.toLowerCase().includes(qLower));
-      searchTimeout = setTimeout(async () => {
+    mqttClient.on('message', (topic, message) => {
         try {
-          let externalResults = [];
-          if (query.trim().length >= 2) {
-            let suggestUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=4`;
-            if (myLastCoords) {
-              const delta = 0.5;
-              suggestUrl += `&viewbox=${myLastCoords.lon - delta},${myLastCoords.lat + delta},${myLastCoords.lon + delta},${myLastCoords.lat - delta}&bounded=1`;
+            const data = JSON.parse(message.toString());
+            if (topic === TOPIC_GPS && data.unit) {
+                updateVehicleOnMap(data.unit, data.lon, data.lat, data.heading || 0, data.speed || 0);
+                if (fleetStatusMap[data.unit]) {
+                    fleetStatusMap[data.unit].lastSeen = Date.now();
+                    fleetStatusMap[data.unit].speed = data.speed || 0;
+                    fleetStatusMap[data.unit].lat = data.lat;
+                    fleetStatusMap[data.unit].lon = data.lon;
+                    fleetStatusMap[data.unit].state = (data.speed || 0) > 2 ? 'online' : 'stopped';
+                    updateFleetCounters();
+                }
+            } else if (topic === TOPIC_STATUS && data.unit && fleetStatusMap[data.unit]) {
+                if (data.status === 'offline') fleetStatusMap[data.unit].state = 'offline';
+                else fleetStatusMap[data.unit].lastSeen = Date.now();
+                updateFleetCounters();
+            } else if (topic === TOPIC_CAREERS) {
+                handleIncomingCareerMessage(data);
+            } else if (topic === TOPIC_VOICE_CLIP && data.sender && data.sender !== currentUnit && data.audio) {
+                if (!window.YadahAndroid) enqueueVoiceClip(data);
             }
-            const resp = await fetch(suggestUrl);
-            externalResults = await resp.json();
-          }
-          let htmlContent = '';
-          localPOIs.forEach(poi => { htmlContent += `<div class="suggestion-item" onclick="selectSuggestion(${poi.lon}, ${poi.lat}, '${poi.name.replace(/'/g, "")}', true)">📍⭐ <b>[Local] ${poi.name}</b></div>`; });
-          if (externalResults && externalResults.length > 0) {
-            externalResults.forEach(item => { htmlContent += `<div class="suggestion-item" onclick="selectSuggestion(${item.lon}, ${item.lat}, '${item.display_name.replace(/'/g, "")}', false)">📍 <b>${item.display_name.split(',')[0]}</b></div>`; });
-          }
-          if (htmlContent) { searchSuggestions.innerHTML = htmlContent; searchSuggestions.style.display = 'flex'; } else { searchSuggestions.style.display = 'none'; }
-        } catch (e) {}
-      }, 300);
+        } catch (_) {}
+    });
+
+    function updateFleetCounters() {
+        let online = 0, stopped = 0, offline = 0;
+        ALL_UNITS.forEach(id => {
+            const st = fleetStatusMap[id].state;
+            if (st === 'online') online++;
+            else if (st === 'stopped') stopped++;
+            else offline++;
+        });
+        document.getElementById('stat-online').textContent = `${online} En línea`;
+        document.getElementById('stat-stopped').textContent = `${stopped} Detenidos`;
+        document.getElementById('stat-offline').textContent = `${offline} Apagados`;
+        renderFleetList();
     }
 
-    function selectSuggestion(lon, lat, displayName, isLocal) {
-      document.getElementById('input-destination').value = displayName.split(',')[0];
-      searchSuggestions.style.display = 'none';
-      pendingDestination = { lon, lat, label: displayName.split(',')[0] };
-      setNavigationStartButtonVisible(true);
-      setNavigationActionButtonsVisible(true);
-      lblRouteStats.textContent = `${isLocal ? '📍 [Local]' : '📍'} Destino: ${pendingDestination.label}. ¿Deseas iniciar marcha?`;
-      navRouteInfo.style.display = 'flex';
+    function renderFleetList() {
+        const list = document.getElementById('fleet-items-list');
+        if (!list) return;
+        list.innerHTML = ALL_UNITS.map(id => {
+            const info = fleetStatusMap[id];
+            const color = info.state === 'online' ? '#38bdf8' : (info.state === 'stopped' ? '#f59e0b' : '#94a3b8');
+            return `<div class="unit-card-row" onclick="focusUnit('${id}')">
+                <span><b>${id}</b></span>
+                <span style="color:${color};font-size:0.75rem">${Math.round(info.speed)} km/h</span>
+            </div>`;
+        }).join('');
     }
 
-    function openMobileSearch(event) {
-      if (event) event.stopPropagation();
-      if (!navSearchBar) return;
-      navSearchBar.classList.add('mobile-search-open');
-      setTimeout(() => { document.getElementById('input-destination')?.focus(); }, 0);
-    }
-    function closeMobileSearch(event) {
-      if (event) event.stopPropagation();
-      if (!navSearchBar) return;
-      navSearchBar.classList.remove('mobile-search-open');
-      if (searchSuggestions) searchSuggestions.style.display = 'none';
+    function focusUnit(id) {
+        const info = fleetStatusMap[id];
+        if (info && info.lon != null && info.lat != null) {
+            map.easeTo({ center: [info.lon, info.lat], zoom: 17 });
+            toggleFleetDrawer(false);
+        }
     }
 
-    async function prepareRouteDestination() {
-      searchSuggestions.style.display = 'none';
-      const query = document.getElementById('input-destination').value.trim();
-      if (!query) return;
-      const parsedGMap = parseGoogleMapsLink(query);
-      if (parsedGMap) { selectSuggestion(parsedGMap.lon, parsedGMap.lat, 'Ubicación de Google Maps', false); return; }
-      const foundLocal = getCustomPOIs().find(p => p.name.toLowerCase() === query.toLowerCase());
-      if (foundLocal) { selectSuggestion(foundLocal.lon, foundLocal.lat, foundLocal.name, true); return; }
-      try {
-        lblRouteStats.textContent = 'Buscando lugar...';
-        navRouteInfo.style.display = 'flex';
-        const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`);
-        const results = await resp.json();
-        if (results && results.length > 0) {
-          pendingDestination = { lon: parseFloat(results[0].lon), lat: parseFloat(results[0].lat), label: results[0].display_name.split(',')[0] };
-          setNavigationStartButtonVisible(true);
-          setNavigationActionButtonsVisible(true);
-          lblRouteStats.textContent = `📍 Destino: ${pendingDestination.label}. ¿Deseas iniciar marcha?`;
-        } else { alert("Lugar no encontrado."); navRouteInfo.style.display = 'none'; }
-      } catch (err) {}
+    function toggleFleetDrawer(show) {
+        fleetListDrawer.style.display = show ? 'flex' : 'none';
+        if (show) renderFleetList();
     }
 
-    function setNavigationStartButtonVisible(visible) {
-      const startBtn = document.querySelector('#nav-route-info .btn-nav-start');
-      if (startBtn) startBtn.style.display = visible ? '' : 'none';
-    }
-    function setNavigationActionButtonsVisible(visible) {
-      const actions = document.querySelector('#nav-route-info .nav-route-actions');
-      if (actions) actions.style.display = visible ? 'flex' : 'none';
-    }
-    function startNavigationMatch() {
-      if (!pendingDestination) { alert("Primero selecciona un destino."); return; }
-      const destination = { ...pendingDestination };
-      driverMapExploreMode = false; firstPersonMode = true; updateViewButtonUI();
-      requestRouteToDestination(destination.lon, destination.lat, destination.label);
+    function solicitarAccesoPerfil(unitName) {
+        currentUnit = unitName;
+        localStorage.setItem('yadah_terminal_id', unitName);
+        applyLoggedInUI();
+        if (window.YadahAndroid && typeof window.YadahAndroid.setTrackingUnit === 'function') {
+            window.YadahAndroid.setTrackingUnit(unitName);
+        }
+        startYadahGpsTracking();
     }
 
-    function updateGpsLockState(allowed) {
-      gpsPermissionGranted = allowed;
-      if (isModulator()) {
-        if (lblGpsStatus) { lblGpsStatus.textContent = 'Base Central'; lblGpsStatus.className = 'status-active'; }
-        if (btnPtt) { btnPtt.classList.remove('gps-disabled'); btnPtt.innerHTML = '<span>🎙️</span> MANTENER PARA HABLAR'; }
-        if (gpsLockBanner) gpsLockBanner.style.display = 'none';
-        return;
-      }
-      if (allowed) {
-        if (lblGpsStatus) { lblGpsStatus.textContent = 'Activo'; lblGpsStatus.className = 'status-active'; }
-        if (btnPtt) { btnPtt.classList.remove('gps-disabled'); btnPtt.innerHTML = '<span>🎙️</span> MANTENER PARA HABLAR'; }
-        if (gpsLockBanner) gpsLockBanner.style.display = 'none';
-      } else {
-        if (lblGpsStatus) { lblGpsStatus.textContent = 'Denegado/Apagado'; lblGpsStatus.className = 'status-warning'; }
-        if (btnPtt) { btnPtt.classList.add('gps-disabled'); btnPtt.innerHTML = '<span>🚫</span> GPS REQUERIDO'; }
-        if (gpsLockBanner) gpsLockBanner.style.display = 'flex';
-      }
-    }
-
-    function syncNativeGpsUnit(unit) {
-      try {
-        const bridge = window.YadahAndroid;
-        if (!bridge) return;
-        const selected = String(unit || '').trim();
-        if (selected && selected !== 'Clientes' && typeof bridge.setTrackingUnit === 'function') bridge.setTrackingUnit(selected);
-        else if (typeof bridge.stopTracking === 'function') bridge.stopTracking();
-      } catch (e) {}
-    }
-
-    function selectUnit(id) {
-      currentUnit = id;
-      localStorage.setItem('yadah_terminal_id', id);
-      checkAuth();
-      startYadahGpsTracking();
-      if (mqttClient && mqttClient.connected) {
-        mqttClient.publish(TOPIC_STATUS, JSON.stringify({ unit: currentUnit, status: 'online' }), { retain: true, qos: 1 });
-      }
+    function applyLoggedInUI() {
+        if (!currentUnit) { loginScreen.style.display = 'flex'; return; }
+        loginScreen.style.display = 'none';
+        lblUnit.textContent = currentUnit;
+        fleetSummaryBar.style.display = isModulator() ? 'flex' : 'none';
+        renderCareersUI();
     }
 
     function logoutUnit() {
-      if (currentUnit && mqttClient && mqttClient.connected) {
-        mqttClient.publish(TOPIC_STATUS, JSON.stringify({ unit: currentUnit, status: 'offline' }), { retain: true, qos: 1 });
-      }
-      currentUnit = null;
-      localStorage.removeItem('yadah_terminal_id');
-      syncNativeGpsUnit('');
-      loginScreen.style.display = 'flex';
-      const cq = document.getElementById('client-queue-screen');
-      if (cq) cq.style.display = 'none';
+        if (mqttClient && mqttClient.connected && currentUnit) {
+            mqttClient.publish(TOPIC_STATUS, JSON.stringify({ unit: currentUnit, status: 'offline' }), { qos: 1, retain: true });
+        }
+        currentUnit = '';
+        localStorage.removeItem('yadah_terminal_id');
+        if (window.YadahAndroid && typeof window.YadahAndroid.stopTracking === 'function') {
+            window.YadahAndroid.stopTracking();
+        }
+        loginScreen.style.display = 'flex';
     }
 
-    function checkAuth() {
-      if (!currentUnit) {
-        loginScreen.style.display = 'flex';
-        syncNativeGpsUnit('');
-        return;
-      }
-      loginScreen.style.display = 'none';
-      const cq = document.getElementById('client-queue-screen');
-      if (currentUnit === 'Clientes') {
-        if (cq) cq.style.display = 'flex';
-        syncNativeGpsUnit('');
-        return;
-      }
-      if (cq) cq.style.display = 'none';
-      if (lblUnit) lblUnit.textContent = displayUnitName(currentUnit);
-      if (isModulator()) {
-        if (fleetSummaryBar) fleetSummaryBar.style.display = 'flex';
-        if (btnToggleFleet) btnToggleFleet.style.display = 'inline-flex';
-        if (btnUnlockBase) btnUnlockBase.style.display = 'flex';
-        if (btnViewTop) btnViewTop.style.display = 'none';
-        if (btnSos) btnSos.style.display = 'none';
-        syncNativeGpsUnit('');
-      } else {
-        if (fleetSummaryBar) fleetSummaryBar.style.display = 'none';
-        if (btnToggleFleet) btnToggleFleet.style.display = 'none';
-        if (btnUnlockBase) btnUnlockBase.style.display = 'none';
-        if (btnViewTop) btnViewTop.style.display = 'inline-flex';
-        if (btnSos) btnSos.style.display = 'flex';
-        syncNativeGpsUnit(currentUnit);
-      }
-      renderCareersUI();
-      updateGpsLockState(isModulator() ? true : gpsPermissionGranted);
+    function updateGpsLockState(allowed) {
+        if (isModulator()) {
+            lblGpsStatus.textContent = 'Base Central';
+            lblGpsStatus.className = 'status-active';
+            btnPtt.classList.remove('gps-disabled');
+            gpsLockBanner.style.display = 'none';
+            return;
+        }
+        if (allowed) {
+            lblGpsStatus.textContent = 'Activo';
+            lblGpsStatus.className = 'status-active';
+            btnPtt.classList.remove('gps-disabled');
+            gpsLockBanner.style.display = 'none';
+        } else {
+            lblGpsStatus.textContent = 'Denegado/Apagado';
+            lblGpsStatus.className = 'status-warning';
+            btnPtt.classList.add('gps-disabled');
+            gpsLockBanner.style.display = 'flex';
+        }
     }
 
     function calculateBearing(startLat, startLng, destLat, destLng) {
-      const y = Math.sin((destLng - startLng) * Math.PI / 180) * Math.cos(destLat * Math.PI / 180);
-      const x = Math.cos(startLat * Math.PI / 180) * Math.sin(destLat * Math.PI / 180) - Math.sin(startLat * Math.PI / 180) * Math.cos(destLat * Math.PI / 180) * Math.cos((destLng - startLng) * Math.PI / 180);
-      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+        const y = Math.sin((destLng - startLng) * Math.PI / 180) * Math.cos(destLat * Math.PI / 180);
+        const x = Math.cos(startLat * Math.PI / 180) * Math.sin(destLat * Math.PI / 180) -
+                  Math.sin(startLat * Math.PI / 180) * Math.cos(destLat * Math.PI / 180) * Math.cos((destLng - startLng) * Math.PI / 180);
+        return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
     }
 
-    let yadahGpsWatchId = null;
     function startYadahGpsTracking() {
-      if (yadahGpsWatchId !== null) return;
-      if (!trackingUnit && navigator.geolocation) {
+        if (yadahGpsWatchId !== null || !navigator.geolocation) return;
         yadahGpsWatchId = navigator.geolocation.watchPosition(
-          (pos) => {
-            updateGpsLockState(true);
-            const lat = pos.coords.latitude;
-            const lon = pos.coords.longitude;
-            const now = Date.now();
-            let speedKmh = 0;
-            if (pos.coords.speed !== null && !isNaN(pos.coords.speed) && pos.coords.speed > 0.8) {
-              speedKmh = pos.coords.speed * 3.6;
-            } else if (myLastCoords && myLastCoords.timestamp) {
-              const dist = Math.hypot(lat - myLastCoords.lat, lon - myLastCoords.lon) * 111139;
-              const timeSec = (now - myLastCoords.timestamp) / 1000;
-              if (timeSec > 0 && dist > 2.5) speedKmh = (dist / timeSec) * 3.6;
-            }
-            if (pos.coords.heading !== null && !isNaN(pos.coords.heading)) {
-              myHeading = Math.round(pos.coords.heading);
-            } else if (myLastCoords && Math.hypot(lat - myLastCoords.lat, lon - myLastCoords.lon) > 0.00002) {
-              myHeading = Math.round(calculateBearing(myLastCoords.lat, myLastCoords.lon, lat, lon));
-            }
-            mySpeed = Math.round(speedKmh);
-            myLastCoords = { lat, lon, timestamp: now };
-            if (lblHeading) lblHeading.textContent = `${myHeading}°`;
-            if (lblSpeed) lblSpeed.textContent = `${mySpeed} km/h`;
+            (pos) => {
+                updateGpsLockState(true);
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+                const now = Date.now();
+                let speedKmh = 0;
+                if (pos.coords.speed !== null && !isNaN(pos.coords.speed) && pos.coords.speed > 0.8) {
+                    speedKmh = pos.coords.speed * 3.6;
+                } else if (myLastCoords && myLastCoords.timestamp) {
+                    const dist = Math.hypot(lat - myLastCoords.lat, lon - myLastCoords.lon) * 111139;
+                    const timeSec = (now - myLastCoords.timestamp) / 1000;
+                    if (timeSec > 0 && dist > 2.5) speedKmh = (dist / timeSec) * 3.6;
+                }
+                if (pos.coords.heading !== null && !isNaN(pos.coords.heading)) {
+                    myHeading = Math.round(pos.coords.heading);
+                } else if (myLastCoords && Math.hypot(lat - myLastCoords.lat, lon - myLastCoords.lon) > 0.00002) {
+                    myHeading = Math.round(calculateBearing(myLastCoords.lat, myLastCoords.lon, lat, lon));
+                }
+                mySpeed = Math.round(speedKmh);
+                myLastCoords = { lat, lon, timestamp: now };
+                lblHeading.textContent = `${myHeading}°`;
+                lblSpeed.textContent = `${mySpeed} km/h`;
 
-            if (isModulator() && mqttClient && mqttClient.connected) {
-              mqttClient.publish('yadah/radio/flota/modulator_gps', JSON.stringify({ lat, lon, timestamp: now }));
-              if (!initialCentering && map) {
-                map.easeTo({ center: [lon, lat], zoom: 16.5, duration: 500 });
-                initialCentering = true;
-              }
-            } else if (currentUnit && mqttClient && mqttClient.connected) {
-              updateVehicleOnMap(`${currentUnit} (Tú)`, lon, lat, myHeading, mySpeed);
-              if (!initialCentering && map) {
-                map.easeTo({ center: [lon, lat], zoom: 16.5, duration: 500 });
-                initialCentering = true;
-              }
-              mqttClient.publish(TOPIC_GPS, JSON.stringify({
-                unit: currentUnit,
-                lat,
-                lon,
-                heading: myHeading,
-                speed: mySpeed,
-                isSos: isSosActive
-              }));
-            } else if (map) {
-              updateVehicleOnMap(currentUnit || 'Vehículo', lon, lat, myHeading, mySpeed);
-              if (!initialCentering) {
-                map.easeTo({ center: [lon, lat], zoom: 16.5, duration: 500 });
-                initialCentering = true;
-              }
-            }
-          },
-          () => updateGpsLockState(false),
-          { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+                if (currentUnit) {
+                    updateVehicleOnMap(`${currentUnit} (Tú)`, lon, lat, myHeading, mySpeed);
+                    if (!initialCentering) {
+                        map.easeTo({ center: [lon, lat], zoom: 16.5, duration: 500 });
+                        initialCentering = true;
+                    }
+                    if (!isModulator() && mqttClient.connected) {
+                        mqttClient.publish(TOPIC_GPS, JSON.stringify({
+                            unit: currentUnit, lat, lon, heading: myHeading, speed: mySpeed
+                        }));
+                    }
+                }
+            },
+            () => updateGpsLockState(false),
+            { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
         );
-      } else if (!trackingUnit) {
-        updateGpsLockState(false);
-      }
     }
 
-    if (!trackingUnit) {
-      checkAuth();
-      startYadahGpsTracking();
+    const mapOptionsMenu = document.getElementById('map-options-menu');
+    const btnMapOptions = document.getElementById('btn-map-options');
+    function closeMapOptions() {
+        mapOptionsMenu.classList.remove('open');
+        btnMapOptions.classList.remove('active');
+    }
+    btnMapOptions.addEventListener('click', () => {
+        const open = mapOptionsMenu.classList.toggle('open');
+        btnMapOptions.classList.toggle('active', open);
+    });
+    document.getElementById('btn-theme-mode').addEventListener('click', () => {
+        document.getElementById('map-container').classList.toggle('map-night-mode');
+        closeMapOptions();
+    });
+
+    const gfPanel = document.getElementById('geofence-panel');
+    document.getElementById('btn-geofences').addEventListener('click', () => {
+        gfPanel.classList.add('open');
+        renderGeofences();
+        closeMapOptions();
+    });
+    document.getElementById('gf-close').addEventListener('click', () => gfPanel.classList.remove('open'));
+    function getCustomPOIs() {
+        try { return JSON.parse(localStorage.getItem('yadah_custom_pois') || '[]'); } catch (_) { return []; }
+    }
+    function renderGeofences() {
+        const list = document.getElementById('gf-list');
+        const items = getCustomPOIs();
+        list.innerHTML = items.length ? items.map(p => `<div style="padding:6px;background:#1e293b;border-radius:6px">📍 ${p.name}</div>`).join('') : '<div style="color:#94a3b8">Sin sectores guardados.</div>';
+    }
+    document.getElementById('gf-save').addEventListener('click', () => {
+        const name = document.getElementById('geofence-name').value.trim();
+        if (!name) return;
+        const items = getCustomPOIs();
+        items.unshift({ name, ts: Date.now() });
+        localStorage.setItem('yadah_custom_pois', JSON.stringify(items));
+        document.getElementById('geofence-name').value = '';
+        renderGeofences();
+    });
+
+    // === CARRERAS ===
+    const CAREERS_KEY = 'yadah_careers_v2';
+    const announcedCareerIds = new Set();
+    const announcedAcceptIds = new Set();
+    const announcedFinishIds = new Set();
+    let careerDrawerOpen = false;
+
+    function toggleCareerDrawer(forceState) {
+        if (typeof forceState === 'boolean') careerDrawerOpen = forceState;
+        else careerDrawerOpen = !careerDrawerOpen;
+        renderCareersUI();
+    }
+
+    function getCareers() {
+        try { return JSON.parse(localStorage.getItem(CAREERS_KEY) || '[]'); } catch (_) { return []; }
+    }
+    function saveCareers(arr) {
+        localStorage.setItem(CAREERS_KEY, JSON.stringify(arr.slice(0, 60)));
+        renderCareersUI();
+    }
+    function speakCareerText(text) {
+        if (window.YadahAndroid) return; // En Android habla RadioForegroundService (segundo plano incluido)
+        try {
+            if (!('speechSynthesis' in window) || !text) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = 'es-SV';
+            utter.rate = 1.0;
+            window.speechSynthesis.speak(utter);
+        } catch (_) {}
+    }
+    function handleIncomingCareerMessage(msg) {
+        if (!msg || !msg.action) return;
+        const list = getCareers();
+        if (msg.action === 'create' && msg.career && msg.career.id) {
+            if (!list.some(c => c.id === msg.career.id)) {
+                list.unshift(msg.career);
+                saveCareers(list);
+                if (!announcedCareerIds.has(msg.career.id)) {
+                    announcedCareerIds.add(msg.career.id);
+                    speakCareerText(`Nuevo pedido en ${msg.career.place}`);
+                }
+            }
+        } else if (msg.action === 'accept' && msg.id) {
+            const c = list.find(x => x.id === msg.id);
+            if (c) {
+                c.status = 'accepted';
+                c.driver = msg.driver || c.driver || 'Un móvil';
+                saveCareers(list);
+                if (!announcedAcceptIds.has(msg.id)) {
+                    announcedAcceptIds.add(msg.id);
+                    speakCareerText(`${c.driver} aceptó la carrera en ${c.place}`);
+                }
+            }
+        } else if (msg.action === 'finish' && msg.id) {
+            const c = list.find(x => x.id === msg.id);
+            if (c) {
+                c.status = 'done';
+                const who = msg.driver || c.driver || 'El móvil';
+                saveCareers(list);
+                if (!announcedFinishIds.has(msg.id)) {
+                    announcedFinishIds.add(msg.id);
+                    speakCareerText(`${who} finalizó la carrera en ${c.place}`);
+                }
+            }
+        }
+    }
+
+    function renderCareersUI() {
+        const stack = document.getElementById('yadah-career-stack');
+        const tab = document.getElementById('yadah-career-tab');
+        const tabArrow = document.getElementById('yadah-career-tab-arrow');
+        const tabCount = document.getElementById('yadah-career-tab-count');
+        const historyList = document.getElementById('yadah-career-history-list');
+        const list = getCareers();
+        const active = list.filter(c => c.status !== 'done');
+        if (tabCount) tabCount.textContent = String(active.length);
+        if (!active.length) {
+            stack.style.display = 'none';
+            if (tab) tab.style.display = 'none';
+            careerDrawerOpen = false;
+        } else {
+            stack.style.display = 'flex';
+            stack.classList.toggle('closed', !careerDrawerOpen);
+            if (tab) {
+                tab.style.display = 'flex';
+                tab.style.right = careerDrawerOpen ? 'min(320px, 86vw)' : '0';
+            }
+            if (tabArrow) tabArrow.textContent = careerDrawerOpen ? '›' : '‹';
+        }
+        stack.innerHTML = active.map(c => `
+            <div class="yc-card">
+                <div><b>${c.place}</b></div>
+                <div style="font-size:0.7rem;color:#94a3b8">${c.status === 'pending' ? 'Pendiente' : 'En camino: ' + c.driver}</div>
+                ${c.status === 'pending'
+                    ? `<button onclick="acceptCareer('${c.id}')">Aceptar carrera</button>`
+                    : `<button style="background:#10b981" onclick="finishCareer('${c.id}')">Finalizar carrera</button>`}
+            </div>
+        `).join('');
+        historyList.innerHTML = list.map(c => `
+            <div class="yc-card"><b>${c.place}</b> — ${c.status} ${c.driver ? '(' + c.driver + ')' : ''}</div>
+        `).join('');
+    }
+
+    function acceptCareer(id) {
+        const driverName = currentUnit || 'Móvil';
+        if (mqttClient.connected) mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'accept', id, driver: driverName }), { qos: 1 });
+        handleIncomingCareerMessage({ action: 'accept', id, driver: driverName });
+    }
+    function finishCareer(id) {
+        const driverName = currentUnit || 'Móvil';
+        if (mqttClient.connected) mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'finish', id, driver: driverName }), { qos: 1 });
+        handleIncomingCareerMessage({ action: 'finish', id, driver: driverName });
+    }
+
+    const ycModal = document.getElementById('yadah-career-modal');
+    const ycFormView = document.getElementById('yc-form-view');
+    const ycHistoryView = document.getElementById('yc-history-view');
+    const ycPlaceInput = document.getElementById('yc-place-input');
+    const ycPlaceDropdown = document.getElementById('yc-place-dropdown');
+
+    function closeCareerModal() {
+        ycModal.style.display = 'none';
+        ycPlaceDropdown.style.display = 'none';
+    }
+    document.getElementById('yc-new-btn').addEventListener('click', () => {
+        document.getElementById('yc-modal-title').textContent = '🚕 Nueva carrera';
+        ycFormView.style.display = 'block';
+        ycHistoryView.style.display = 'none';
+        ycPlaceInput.value = '';
+        ycModal.style.display = 'flex';
+    });
+    document.getElementById('yc-history-btn').addEventListener('click', () => {
+        document.getElementById('yc-modal-title').textContent = '📋 Historial de carreras';
+        ycFormView.style.display = 'none';
+        ycHistoryView.style.display = 'block';
+        renderCareersUI();
+        ycModal.style.display = 'flex';
+    });
+    document.getElementById('yc-close').addEventListener('click', closeCareerModal);
+    document.getElementById('yc-cancel').addEventListener('click', closeCareerModal);
+    document.getElementById('yc-history-close').addEventListener('click', closeCareerModal);
+
+    ycPlaceInput.addEventListener('input', () => {
+        const q = ycPlaceInput.value.trim().toLowerCase();
+        const pois = getCustomPOIs().filter(p => p.name.toLowerCase().includes(q));
+        if (!pois.length) { ycPlaceDropdown.style.display = 'none'; return; }
+        ycPlaceDropdown.innerHTML = pois.map(p => `<div class="yc-place-item">${p.name}</div>`).join('');
+        ycPlaceDropdown.querySelectorAll('.yc-place-item').forEach(el => {
+            el.addEventListener('click', () => {
+                ycPlaceInput.value = el.textContent;
+                ycPlaceDropdown.style.display = 'none';
+            });
+        });
+        ycPlaceDropdown.style.display = 'block';
+    });
+
+    document.getElementById('yc-create').addEventListener('click', () => {
+        const place = ycPlaceInput.value.trim();
+        if (!place) return;
+        const career = { id: 'c_' + Date.now(), place, status: 'pending', driver: '', by: currentUnit || 'Base', ts: Date.now() };
+        if (mqttClient.connected) mqttClient.publish(TOPIC_CAREERS, JSON.stringify({ action: 'create', career }), { qos: 1 });
+        handleIncomingCareerMessage({ action: 'create', career });
+        closeCareerModal();
+    });
+
+    // === RADIO PTT EN VIVO POR CLIPS (450 ms) ===
+    let simpleRecorder = null;
+    let simpleStream = null;
+    const voiceQueue = [];
+    let isPlayingVoice = false;
+
+    function enqueueVoiceClip(clip) {
+        voiceQueue.push(clip);
+        if (!isPlayingVoice) playNextVoiceClip();
+    }
+    function playNextVoiceClip() {
+        if (!voiceQueue.length) {
+            isPlayingVoice = false;
+            channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
+            channelStatus.className = 'channel-status';
+            return;
+        }
+        isPlayingVoice = true;
+        const clip = voiceQueue.shift();
+        channelStatus.textContent = `● RECIBIENDO: ${clip.sender}`;
+        channelStatus.className = 'channel-status receiving';
+        const audio = new Audio(`data:${clip.mime || 'audio/webm'};base64,${clip.audio}`);
+        audio.onended = playNextVoiceClip;
+        audio.onerror = playNextVoiceClip;
+        audio.play().catch(playNextVoiceClip);
+    }
+
+    async function startPTT() {
+        if (!currentUnit) return;
+        if (!mqttClient.connected) {
+            channelStatus.textContent = '⚠ Sin conexión al servidor MQTT';
+            return;
+        }
+        try {
+            simpleStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                ? 'audio/webm;codecs=opus'
+                : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+            simpleRecorder = mime ? new MediaRecorder(simpleStream, { mimeType: mime }) : new MediaRecorder(simpleStream);
+            simpleRecorder.ondataavailable = (ev) => {
+                if (ev.data && ev.data.size > 0) {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        const b64 = (reader.result || '').toString().split(',')[1] || '';
+                        if (b64 && mqttClient.connected) {
+                            mqttClient.publish(TOPIC_VOICE_CLIP, JSON.stringify({
+                                sender: currentUnit,
+                                mime: ev.data.type || 'audio/webm',
+                                audio: b64
+                            }));
+                        }
+                    };
+                    reader.readAsDataURL(ev.data);
+                }
+            };
+            simpleRecorder.start(450);
+            btnPtt.classList.add('active');
+            channelStatus.textContent = '● TRANSMITIENDO EN VIVO...';
+            channelStatus.className = 'channel-status transmitting';
+        } catch (err) {
+            channelStatus.textContent = '⚠ Permiso de micrófono requerido';
+        }
+    }
+
+    function stopPTT() {
+        if (simpleRecorder && simpleRecorder.state !== 'inactive') {
+            try { simpleRecorder.stop(); } catch (_) {}
+        }
+        if (simpleStream) {
+            simpleStream.getTracks().forEach(t => t.stop());
+            simpleStream = null;
+        }
+        btnPtt.classList.remove('active');
+        channelStatus.textContent = '● LISTO PARA RECIBIR AUDIOS';
+        channelStatus.className = 'channel-status';
+    }
+
+    btnPtt.addEventListener('pointerdown', (e) => { e.preventDefault(); startPTT(); });
+    window.addEventListener('pointerup', stopPTT);
+    window.addEventListener('pointercancel', stopPTT);
+
+    if (currentUnit) {
+        applyLoggedInUI();
+        startYadahGpsTracking();
     }
 </script>
 </body>
