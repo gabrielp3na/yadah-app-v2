@@ -3091,12 +3091,14 @@
     (function(){
       'use strict';
       const YC_TOPIC = 'yadah/radio/flota/carreras/state';
+      const YC_ANNOUNCEMENT_TOPIC = 'yadah/radio/flota/carreras/announcements_v1';
       const YC_STORAGE = 'yadah_carreras_state_v1';
       let ycMqtt = null;
       let ycState = { version:1, day:'', careers:[] };
       let ycLastSerialized = '';
       let ycInitialized = false;
       let ycPanelOpen = true;
+      const ycPendingAnnouncements = [];
 
       const $ = id => document.getElementById(id);
       const now = () => Date.now();
@@ -3109,9 +3111,6 @@
         return !!u && u !== 'Sin unidad' && u !== 'Clientes';
       };
       const uid = () => (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('yc_'+Date.now()+'_'+Math.random().toString(16).slice(2));
-      const ycAnnouncedNewIds = new Set();
-      const ycAnnouncedAcceptedIds = new Set();
-      let ycInitialSyncProcessed = false;
 
       function freshState(){ return {version:1, day:dayKey(now()), careers:[]}; }
       function normalizeState(st){
@@ -3140,39 +3139,26 @@
       function connect(){
         try{
           ycMqtt=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId:'yadah_carreras_'+Math.random().toString(16).slice(2,10),clean:true});
-          ycMqtt.on('connect',()=>{ ycMqtt.subscribe(YC_TOPIC,{qos:0}); publishState(); });
+          ycMqtt.on('connect',()=>{ ycMqtt.subscribe(YC_TOPIC,{qos:0}); publishState(); while(ycPendingAnnouncements.length && ycMqtt.connected){ const queued=ycPendingAnnouncements.shift(); try{ ycMqtt.publish(YC_ANNOUNCEMENT_TOPIC,queued,{qos:1,retain:false}); }catch(e){ ycPendingAnnouncements.unshift(queued); break; } } });
           ycMqtt.on('message',(topic,msg)=>{
             if(topic!==YC_TOPIC) return;
             try{
               const incoming=normalizeState(JSON.parse(msg.toString()));
               const raw=JSON.stringify(incoming);
               if(raw===ycLastSerialized) return;
-              const list = incoming.careers || [];
-              if (!ycInitialSyncProcessed) {
-                list.forEach(c => {
-                  if (!c || !c.id) return;
-                  ycAnnouncedNewIds.add(c.id);
-                  if (c.status !== 'pending') ycAnnouncedAcceptedIds.add(c.id);
-                });
-                ycInitialSyncProcessed = true;
-              } else if (canHearCareerVoice()) {
-                const nuevos = list.filter(c => c && c.status === 'pending' && !ycAnnouncedNewIds.has(c.id)).reverse();
-                nuevos.forEach(c => {
-                  ycAnnouncedNewIds.add(c.id);
-                  if (String(c.createdBy || '') !== unitName()) {
-                    speakNewCareer(c.place);
-                  }
-                });
-                const aceptados = list.filter(c => c && c.status === 'active' && !ycAnnouncedAcceptedIds.has(c.id)).reverse();
-                aceptados.forEach(c => {
-                  ycAnnouncedAcceptedIds.add(c.id);
-                  speakAcceptedCareer(c.driver, c.place);
-                });
-              }
+              // Los anuncios se distribuyen como eventos MQTT independientes; no se deducen del estado retenido.
               ycState=incoming; ycLastSerialized=raw; saveLocal(); render();
             }catch(e){}
           });
         }catch(e){}
+      }
+      function publishCareerAnnouncement(eventType, text, careerId){
+        const phrase = String(text || '').trim();
+        if (!phrase) return;
+        const eventId = 'yca_' + (crypto && crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random().toString(16).slice(2)));
+        const payload = JSON.stringify({version:1, eventId, eventType, careerId:String(careerId || ''), text:phrase, createdAt:now(), source:unitName()});
+        if (!ycMqtt || !ycMqtt.connected) { ycPendingAnnouncements.push(payload); return; }
+        try { ycMqtt.publish(YC_ANNOUNCEMENT_TOPIC, payload, {qos:1, retain:false}); } catch(e) { ycPendingAnnouncements.push(payload); }
       }
       function ensureDay(){
         const d=dayKey(now());
@@ -3307,8 +3293,8 @@
         ensureDay();
         const nearest=getNearestAvailableVehicle(geo);
         const newId = uid();
-        ycAnnouncedNewIds.add(newId);
         ycState.careers.unshift({id:newId,day:ycState.day,place,geo:geo||null,createdAt:now(),createdBy:unitName(),status:'pending',driver:null,acceptedAt:null,startedAt:null,finishedAt:null,nearestUnit:nearest?.unit||null,nearestDistanceKm:Number.isFinite(nearest?.distanceKm)?nearest.distanceKm:null});
+        publishCareerAnnouncement('new', 'Nuevo pedido en ' + place, newId);
         publishState(); closeModal();
       }
       function findCareer(id){ return ycState.careers.find(c=>c.id===id); }
@@ -3316,15 +3302,16 @@
         const c=findCareer(id); if(!c || c.status!=='pending') return;
         if(!confirm('¿Tomar esta carrera?\n\n'+c.place)) return;
         c.status='active'; c.driver=unitName(); c.acceptedAt=now(); c.startedAt=now();
-        ycAnnouncedNewIds.add(c.id);
-        ycAnnouncedAcceptedIds.add(c.id);
+        publishCareerAnnouncement('accepted', (typeof displayUnitName === 'function' ? displayUnitName(c.driver) : c.driver) + ' aceptó ' + c.place, c.id);
         if(isDriver()){ firstPersonMode=true; driverMapExploreMode=false; updateViewButtonUI(); applyCameraPerspective(); }
         publishState();
       }
       function finishCareer(id){
         const c=findCareer(id); if(!c || c.status!=='active' || c.driver!==unitName()) return;
         if(!confirm('¿Finalizar esta carrera?\n\n'+c.place)) return;
-        c.status='done'; c.finishedAt=now(); if(isDriver()){ firstPersonMode=false; driverMapExploreMode=false; updateViewButtonUI(); applyCameraPerspective(); } publishState();
+        c.status='done'; c.finishedAt=now();
+        publishCareerAnnouncement('finished', (typeof displayUnitName === 'function' ? displayUnitName(c.driver) : c.driver) + ' finalizó ' + c.place, c.id);
+        if(isDriver()){ firstPersonMode=false; driverMapExploreMode=false; updateViewButtonUI(); applyCameraPerspective(); } publishState();
       }
       function cancelCareer(id){
         const c=findCareer(id); if(!c || c.status==='done') return;
