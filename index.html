@@ -859,7 +859,9 @@
         const bridge=window.YadahAndroid;
         if(!bridge)return;
         const selected=String(unit||'').trim();
-        if(selected && selected!=='Clientes' && typeof bridge.setTrackingUnit==='function'){
+        if(selected && selected!=='Sin unidad' && typeof bridge.setTrackingUnit==='function'){
+          // Todos los perfiles autenticados mantienen el receptor MQTT/TTS nativo.
+          // El servicio solo activa GPS para unidades conductor.
           bridge.setTrackingUnit(selected);
         }else if(typeof bridge.stopTracking==='function'){
           bridge.stopTracking();
@@ -887,7 +889,9 @@
 
     function checkAuth(){
       if(currentUnit==='Clientes'){
-        syncNativeGpsUnit(null);
+        // El perfil Clientes también debe recibir anuncios globales en segundo plano.
+        // Se inicia el servicio nativo de anuncios sin activar GPS de conductor.
+        syncNativeGpsUnit(currentUnit);
         if(loginScreen)loginScreen.style.display='none';
         if(document.getElementById('client-queue-screen'))document.getElementById('client-queue-screen').style.display='flex';
         if(document.querySelector('header'))document.querySelector('header').style.display='none';
@@ -1952,7 +1956,7 @@
       if (isDriver()) opts.will = { topic: TOPIC_STATUS, payload: JSON.stringify({ unit: currentUnit, status: 'offline' }), qos: 1, retain: true };
       mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', opts);
       mqttClient.on('connect', () => {
-        mqttClient.subscribe([TOPIC_GPS, TOPIC_PANIC, TOPIC_NAV, TOPIC_STATUS, TOPIC_BASE, TOPIC_MODULATOR, TOPIC_POI, TOPIC_ASSIGN, TOPIC_MESSAGES, TOPIC_VOICE_MESSAGE, TOPIC_VOICE_CHUNKS, TOPIC_CHANNEL_LOCK]);
+        mqttClient.subscribe([TOPIC_GPS, TOPIC_PANIC, TOPIC_NAV, TOPIC_STATUS, TOPIC_BASE, TOPIC_MODULATOR, TOPIC_POI, TOPIC_ASSIGN, TOPIC_MESSAGES, TOPIC_VOICE_MESSAGE, TOPIC_VOICE_CHUNKS, TOPIC_CHANNEL_LOCK, 'yadah/radio/flota/carreras/announcements_v1']);
         if (typeof getCustomPOIs === 'function' && mqttClient && mqttClient.connected) {
           mqttClient.publish(TOPIC_POI, JSON.stringify({ action: 'sync', pois: getCustomPOIs() }), { retain: true, qos: 1 });
         }
@@ -1961,7 +1965,29 @@
       mqttClient.on('message', (topic, message) => {
         try {
           const text = message.toString();
-          if (topic === TOPIC_CHANNEL_LOCK) {
+          if (topic === 'yadah/radio/flota/carreras/announcements_v1') {
+            // En Android la recepción y el TTS los gestiona RadioForegroundService
+            // para que siga funcionando con la pantalla bloqueada. En navegador,
+            // este listener permite que también escuchen los demás perfiles.
+            if (!window.YadahAndroid) {
+              const event = JSON.parse(text);
+              const eventId = String(event.eventId || '');
+              const phrase = String(event.text || '').trim();
+              if (eventId && phrase) {
+                window.__yadahSpokenCareerEvents = window.__yadahSpokenCareerEvents || new Set();
+                if (!window.__yadahSpokenCareerEvents.has(eventId)) {
+                  window.__yadahSpokenCareerEvents.add(eventId);
+                  if (window.__yadahSpokenCareerEvents.size > 500) window.__yadahSpokenCareerEvents.clear();
+                  if (typeof window.speakCareerAnnouncement === 'function') window.speakCareerAnnouncement(phrase);
+                  else if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
+                    const utterance = new SpeechSynthesisUtterance(phrase);
+                    utterance.lang = 'es-SV';
+                    window.speechSynthesis.speak(utterance);
+                  }
+                }
+              }
+            }
+          } else if (topic === TOPIC_CHANNEL_LOCK) {
             handleChannelLockMessage(JSON.parse(text));
           } else if (topic === TOPIC_ASSIGN) {
             const assignData = JSON.parse(text);
