@@ -906,7 +906,7 @@
         if(document.querySelector('header'))document.querySelector('header').style.display='';
         if(mapContainer)mapContainer.style.display='';
         if(document.querySelector('.controls-panel'))document.querySelector('.controls-panel').style.display='';
-        if(lblUnit)lblUnit.textContent=currentUnit;
+        if(lblUnit)lblUnit.textContent=displayUnitName(currentUnit);
         firstPersonMode=false;
         driverMapExploreMode=false;
         if(btnSos)btnSos.style.display=isDriver()?'flex':'none';
@@ -4073,8 +4073,8 @@
     (()=>{
      const ADMIN='Administrador Pro', MOD='Modulador', STORE='yadah_admin_profile_settings_v1', PASS_STORE='yadah_profile_passwords_v1';
      const defaults=['Clientes','Móvil 01','Móvil 02','Móvil 03','Móvil 04','Móvil 05','Móvil 06','Móvil 07','Móvil 08','Móvil 09','Móvil 10','Móvil 11','Móvil 12','Móvil 13','Móvil 14'];
-     const CODE_NAMES={"Móvil 01":"Lima 01","Móvil 02":"Alfa 02","Móvil 03":"Delta 03","Móvil 04":"Mike 04","Móvil 05":"Charly 05","Móvil 06":"Sierra 06","Móvil 07":"Tango 07","Móvil 08":"Eco 08","Móvil 09":"Hotel 09","Móvil 10":"Noviembre 10","Móvil 11":"Romeo 11","Móvil 12":"Golfo 12","Móvil 13":"Fox 13","Móvil 14":"Victor 14"};
-     const NAME_VERSION='yadah_code_profile_names_v1';
+     const CODE_NAMES={"Móvil 01":"Lima 01","Móvil 02":"Alfa 01","Móvil 03":"Delta 01","Móvil 04":"Mike 01","Móvil 05":"Charly 01","Móvil 06":"Sierra 01","Móvil 07":"Tango 01","Móvil 08":"Eco 01","Móvil 09":"Hotel 01","Móvil 10":"Noviembre 01","Móvil 11":"Romeo 01","Móvil 12":"Golfo 01","Móvil 13":"Fox 01","Móvil 14":"Victor 01"};
+     const NAME_VERSION='yadah_code_profile_names_v2';
      const allProfiles=[ADMIN,MOD,...defaults];
      const read=()=>{try{return JSON.parse(localStorage.getItem(STORE)||'{"names":{},"disabled":[]}')}catch(e){return {names:{},disabled:[]}}};
      const write=o=>localStorage.setItem(STORE,JSON.stringify(o));
