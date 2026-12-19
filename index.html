@@ -296,8 +296,8 @@
     </div>
 </div>
 <div id="admin-profiles-panel" style="display:none;position:fixed;inset:5vh 12px auto;max-height:90vh;overflow:auto;z-index:5200;background:#0b1220;border:2px solid #10b981;border-radius:14px;padding:14px;color:#f8fafc;box-shadow:0 16px 45px #000b;max-width:520px;margin:auto;left:0;right:0">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><h3 style="color:#6ee7b7;font-size:1rem">🚕 Personalizar nombres de móviles</h3><button id="admin-profiles-close" style="padding:7px 10px;border:0;border-radius:7px;background:#334155;color:#fff;font-weight:800">Cerrar ✕</button></div>
-    <p style="font-size:.78rem;color:#cbd5e1;line-height:1.4;margin-bottom:10px">Solo Admin puede personalizar los nombres de los móviles. Los perfiles Admin, Modulador y Clientes conservan sus nombres originales.</p>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px"><h3 style="color:#6ee7b7;font-size:1rem">🛡️ Administración de perfiles</h3><button id="admin-profiles-close" style="padding:7px 10px;border:0;border-radius:7px;background:#334155;color:#fff;font-weight:800">Cerrar ✕</button></div>
+    <p style="font-size:.78rem;color:#cbd5e1;line-height:1.4;margin-bottom:10px">Solo Admin puede cambiar nombres, administrar perfiles y restablecer contraseñas. Admin y Modulador no se pueden desactivar ni renombrar.</p>
     <div id="admin-profiles-list" style="display:flex;flex-direction:column;gap:8px"></div>
     <p style="font-size:.7rem;color:#fbbf24;margin-top:12px">Prueba local: los cambios se guardan en este navegador y todavía no se sincronizan ni revocan acceso en otros dispositivos.</p>
 </div>
@@ -519,7 +519,7 @@
         const index = parseInt(choice.trim()) - 1;
         if (index >= 0 && index < ALL_UNITS.length) {
           const targetUnit = ALL_UNITS[index];
-          const taskName = prompt(`📍 Nombre o referencia del destino para ${targetUnit}:`, "Punto asignado por Central");
+          const taskName = prompt(`📍 Nombre o referencia del destino para ${displayUnitName(targetUnit)}:`, "Punto asignado por Central");
           if (taskName && taskName.trim()) {
             if (mqttClient && mqttClient.connected) {
               mqttClient.publish(TOPIC_ASSIGN, JSON.stringify({ targetUnit: targetUnit, lon: lng, lat: lat, label: taskName.trim() }));
@@ -693,9 +693,10 @@
     let modulatorActivationTime = null;
 
     const ALL_UNITS = Array.from({ length: 14 }, (_, i) => `Móvil ${String(i + 1).padStart(2, '0')}`);
+    const YADAH_CODE_UNIT_NAMES = {"Móvil 01":"Lima 01","Móvil 02":"Alfa 01","Móvil 03":"Delta 01","Móvil 04":"Mike 01","Móvil 05":"Charly 01","Móvil 06":"Sierra 01","Móvil 07":"Tango 01","Móvil 08":"Eco 01","Móvil 09":"Hotel 01","Móvil 10":"Noviembre 01","Móvil 11":"Romeo 01","Móvil 12":"Golfo 01","Móvil 13":"Fox 01","Móvil 14":"Victor 01"};
     function displayUnitName(unitId) {
-      try { const cfg = JSON.parse(localStorage.getItem('yadah_admin_profile_settings_v1') || '{"names":{}}'); return (cfg.names && cfg.names[unitId]) || unitId; }
-      catch (_) { return unitId; }
+      try { const cfg = JSON.parse(localStorage.getItem('yadah_admin_profile_settings_v1') || '{"names":{}}'); return (cfg.names && cfg.names[unitId]) || YADAH_CODE_UNIT_NAMES[unitId] || unitId; }
+      catch (_) { return YADAH_CODE_UNIT_NAMES[unitId] || unitId; }
     }
     const fleetStatusMap = {};
     ALL_UNITS.forEach(id => { fleetStatusMap[id] = { lastSeen: 0, speed: 0, lat: null, lon: null, stoppedSince: null, state: 'offline', arrivalTime: null }; });
@@ -859,9 +860,7 @@
         const bridge=window.YadahAndroid;
         if(!bridge)return;
         const selected=String(unit||'').trim();
-        if(selected && selected!=='Sin unidad' && typeof bridge.setTrackingUnit==='function'){
-          // Todos los perfiles autenticados mantienen el receptor MQTT/TTS nativo.
-          // El servicio solo activa GPS para unidades conductor.
+        if(selected && selected!=='Clientes' && typeof bridge.setTrackingUnit==='function'){
           bridge.setTrackingUnit(selected);
         }else if(typeof bridge.stopTracking==='function'){
           bridge.stopTracking();
@@ -889,9 +888,7 @@
 
     function checkAuth(){
       if(currentUnit==='Clientes'){
-        // El perfil Clientes también debe recibir anuncios globales en segundo plano.
-        // Se inicia el servicio nativo de anuncios sin activar GPS de conductor.
-        syncNativeGpsUnit(currentUnit);
+        syncNativeGpsUnit(null);
         if(loginScreen)loginScreen.style.display='none';
         if(document.getElementById('client-queue-screen'))document.getElementById('client-queue-screen').style.display='flex';
         if(document.querySelector('header'))document.querySelector('header').style.display='none';
@@ -1032,7 +1029,7 @@
       if (!isModulator()) return;
       toggleFleetDrawer(false);
       activeHistoryUnit = unitId;
-      document.getElementById('vh-unit-name').textContent = unitId;
+      document.getElementById('vh-unit-name').textContent = displayUnitName(unitId);
       const rangeBox = document.getElementById('vh-range-options');
       if (rangeBox) rangeBox.style.display = 'grid';
       populateVehicleHistoryDurations();
@@ -1956,7 +1953,7 @@
       if (isDriver()) opts.will = { topic: TOPIC_STATUS, payload: JSON.stringify({ unit: currentUnit, status: 'offline' }), qos: 1, retain: true };
       mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', opts);
       mqttClient.on('connect', () => {
-        mqttClient.subscribe([TOPIC_GPS, TOPIC_PANIC, TOPIC_NAV, TOPIC_STATUS, TOPIC_BASE, TOPIC_MODULATOR, TOPIC_POI, TOPIC_ASSIGN, TOPIC_MESSAGES, TOPIC_VOICE_MESSAGE, TOPIC_VOICE_CHUNKS, TOPIC_CHANNEL_LOCK, 'yadah/radio/flota/carreras/announcements_v1']);
+        mqttClient.subscribe([TOPIC_GPS, TOPIC_PANIC, TOPIC_NAV, TOPIC_STATUS, TOPIC_BASE, TOPIC_MODULATOR, TOPIC_POI, TOPIC_ASSIGN, TOPIC_MESSAGES, TOPIC_VOICE_MESSAGE, TOPIC_VOICE_CHUNKS, TOPIC_CHANNEL_LOCK]);
         if (typeof getCustomPOIs === 'function' && mqttClient && mqttClient.connected) {
           mqttClient.publish(TOPIC_POI, JSON.stringify({ action: 'sync', pois: getCustomPOIs() }), { retain: true, qos: 1 });
         }
@@ -1965,29 +1962,7 @@
       mqttClient.on('message', (topic, message) => {
         try {
           const text = message.toString();
-          if (topic === 'yadah/radio/flota/carreras/announcements_v1') {
-            // En Android la recepción y el TTS los gestiona RadioForegroundService
-            // para que siga funcionando con la pantalla bloqueada. En navegador,
-            // este listener permite que también escuchen los demás perfiles.
-            if (!window.YadahAndroid) {
-              const event = JSON.parse(text);
-              const eventId = String(event.eventId || '');
-              const phrase = String(event.text || '').trim();
-              if (eventId && phrase) {
-                window.__yadahSpokenCareerEvents = window.__yadahSpokenCareerEvents || new Set();
-                if (!window.__yadahSpokenCareerEvents.has(eventId)) {
-                  window.__yadahSpokenCareerEvents.add(eventId);
-                  if (window.__yadahSpokenCareerEvents.size > 500) window.__yadahSpokenCareerEvents.clear();
-                  if (typeof window.speakCareerAnnouncement === 'function') window.speakCareerAnnouncement(phrase);
-                  else if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined') {
-                    const utterance = new SpeechSynthesisUtterance(phrase);
-                    utterance.lang = 'es-SV';
-                    window.speechSynthesis.speak(utterance);
-                  }
-                }
-              }
-            }
-          } else if (topic === TOPIC_CHANNEL_LOCK) {
+          if (topic === TOPIC_CHANNEL_LOCK) {
             handleChannelLockMessage(JSON.parse(text));
           } else if (topic === TOPIC_ASSIGN) {
             const assignData = JSON.parse(text);
@@ -3186,8 +3161,6 @@
         if (!ycMqtt || !ycMqtt.connected) { ycPendingAnnouncements.push(payload); return; }
         try { ycMqtt.publish(YC_ANNOUNCEMENT_TOPIC, payload, {qos:1, retain:false}); } catch(e) { ycPendingAnnouncements.push(payload); }
       }
-      // Exponer el mismo publicador para la cola de base, que vive en otro bloque JavaScript.
-      window.YadahPublishCareerAnnouncement = publishCareerAnnouncement;
       function ensureDay(){
         const d=dayKey(now());
         if(ycState.day!==d){ ycState=freshState(); saveLocal(); }
@@ -3362,7 +3335,7 @@
           if(c.status==='pending'){
             action=isDriverRole()?`<button data-yc-action="accept" data-id="${c.id}">ACEPTAR</button>`:`<button class="cancel" data-yc-action="cancel" data-id="${c.id}">Cancelar carrera</button>`;
           }else{
-            const owner=c.driver||'Unidad';
+            const owner=c.driver?(typeof displayUnitName==='function'?displayUnitName(c.driver):c.driver):'Unidad';
             action=`<div class="yc-state active">🟡 OCUPADO — ${esc(owner)}</div>`;
             if(c.driver===unitName() || isMod()) action+=`<button class="finish" data-yc-action="finish" data-id="${c.id}">${c.driver===unitName()?'FINALIZAR CARRERA':'Marcar finalizada'}</button>`;
           }
@@ -3633,11 +3606,11 @@
     window.YadahDestinationMemory={remember:rememberDestination,suggest:getDestinationSuggestions};
     function ensureDay(){const d=dayKey(now());if(state.day!==d){state=fresh();save()}}function getBaseForm(){const dest=$('yb-destination'),priceSel=$('yb-price'),customPrice=$('yb-custom-price');const place=(dest?.value||'').trim();if(!place){alert('Escribe el destino.');return null}let price=priceSel&&priceSel.value==='__custom__'?Number(customPrice?.value||0):Number(priceSel?.value||0);if(!Number.isFinite(price)||price<=0){alert('Agrega un precio válido.');return null}price=Math.round(price*100)/100;return{place,price}}function find(id){return state.items.find(i=>i.id===id)}
     function vehicleAtBase(){try{const arr=Object.entries(fleetStatusMap||{}).filter(([u,v])=>u&&u!=='Modulador'&&v&&v.state==='at-base');arr.sort((a,b)=>(Number(a[1].arrivalTime||Infinity)-Number(b[1].arrivalTime||Infinity)));return arr.length?arr[0][0]:null}catch(e){return null}}function sendAssignment(item,target){if(typeof mqttClient!=='undefined'&&mqttClient&&mqttClient.connected)mqttClient.publish('yadah/radio/flota/assignment',JSON.stringify({targetUnit:target,lon:defaultBaseCoords[0],lat:defaultBaseCoords[1],label:item.place,price:item.price,source:'base',baseQueueId:item.id}))}
-    function registerClient(){ensureDay();const data=getBaseForm();if(!data)return;rememberDestination(data.place,data.price);const item={id:uid(),day:state.day,place:data.place,price:data.price,createdAt:now(),createdBy:unit(),status:'waiting',driver:null,assignedAt:null,acceptedAt:null,finishedAt:null};state.items.push(item);publish();closeModal();}
-    function showDriverSelector(title,summary,callback){$('yb-modal-title').textContent=title;$('yb-add-view').style.display='none';$('yb-assign-view').style.display='block';$('yb-draft-summary').innerHTML=summary;const grid=$('yb-unit-grid');grid.innerHTML='';const units=typeof ALL_UNITS!=='undefined'?ALL_UNITS:[];units.filter(u=>u&&u!=='Modulador').forEach(u=>{const b=document.createElement('button');b.textContent='🚕 '+u;b.onclick=()=>callback(u);grid.appendChild(b)});$('yadah-base-modal').style.display='flex'}
-    function openAssign(id){if(!mod())return;const item=find(id);if(!item||!['waiting','assigned'].includes(item.status))return;showDriverSelector('🔄 Reasignar pendiente',`Destino: <b>${esc(item.place)}</b><br>Precio: <b>$${Number(item.price).toFixed(2)}</b>`,u=>reassign(id,u))}function reassign(id,target){const item=find(id);if(!item||!['waiting','assigned'].includes(item.status))return;item.status='assigned';item.driver=target;item.assignedAt=now();item.acceptedAt=null;publish();sendAssignment(item,target);if(typeof window.YadahPublishCareerAnnouncement==='function'){window.YadahPublishCareerAnnouncement('base_assigned','Servicio de '+(item.place||'destino de base')+' a '+(typeof displayUnitName==='function'?displayUnitName(target):target),item.id)}closeModal()}
+    function registerClient(){ensureDay();const data=getBaseForm();if(!data)return;rememberDestination(data.place,data.price);const target=vehicleAtBase();const item={id:uid(),day:state.day,place:data.place,price:data.price,createdAt:now(),createdBy:unit(),status:target?'assigned':'waiting',driver:target||null,assignedAt:target?now():null,acceptedAt:null,finishedAt:null};state.items.push(item);publish();if(target){sendAssignment(item,target);alert('🚕 Cliente asignado a '+target+'.\n\nEl servicio seguirá PENDIENTE hasta que el motorista lo Acepte.')}closeModal()}
+    function showDriverSelector(title,summary,callback){$('yb-modal-title').textContent=title;$('yb-add-view').style.display='none';$('yb-assign-view').style.display='block';$('yb-draft-summary').innerHTML=summary;const grid=$('yb-unit-grid');grid.innerHTML='';const units=typeof ALL_UNITS!=='undefined'?ALL_UNITS:[];units.filter(u=>u&&u!=='Modulador').forEach(u=>{const b=document.createElement('button');b.textContent='🚕 '+displayUnitName(u);b.onclick=()=>callback(u);grid.appendChild(b)});$('yadah-base-modal').style.display='flex'}
+    function openAssign(id){if(!mod())return;const item=find(id);if(!item||!['waiting','assigned'].includes(item.status))return;showDriverSelector('🔄 Reasignar pendiente',`Destino: <b>${esc(item.place)}</b><br>Precio: <b>$${Number(item.price).toFixed(2)}</b>`,u=>reassign(id,u))}function reassign(id,target){const item=find(id);if(!item||!['waiting','assigned'].includes(item.status))return;item.status='assigned';item.driver=target;item.assignedAt=now();item.acceptedAt=null;publish();sendAssignment(item,target);closeModal()}
     function cancel(id){const item=find(id);if(!item||!mod())return;if(!confirm('¿Quitar este cliente de la cola de base?\n\n'+item.place))return;item.status='cancelled';item.finishedAt=now();publish()}function openAdd(){if(!mod())return;$('yb-modal-title').textContent='🏠 Registrar cliente de base';$('yb-add-view').style.display='block';$('yb-assign-view').style.display='none';$('yb-destination').value='';$('yb-price').value='1.00';$('yb-custom-price').style.display='none';$('yb-custom-price').value='';$('yadah-base-modal').style.display='flex'}function closeModal(){if($('yadah-base-modal'))$('yadah-base-modal').style.display='none'}
-    function finishBaseDriver(id){const item=find(id);if(!item||item.driver!==unit()||item.status!=='accepted')return;if(!confirm('¿Finalizar este servicio de BASE?\n\n'+item.place))return;item.status='done';item.finishedAt=now();const driverLabel=typeof displayUnitName==='function'?displayUnitName(item.driver):item.driver;if(typeof window.YadahPublishCareerAnnouncement==='function')window.YadahPublishCareerAnnouncement('finished',driverLabel+' finalizó '+(item.place||'Destino de base'),item.id);if(window.__yadahPendingBaseAssignments)delete window.__yadahPendingBaseAssignments[id];publish();renderBaseNotifications();alert('✅ Servicio finalizado.')}function openAssignedNavigation(id){
+    function finishBaseDriver(id){const item=find(id);if(!item||item.driver!==unit()||item.status!=='accepted')return;if(!confirm('¿Finalizar este servicio de BASE?\n\n'+item.place))return;item.status='done';item.finishedAt=now();if(window.__yadahPendingBaseAssignments)delete window.__yadahPendingBaseAssignments[id];publish();renderBaseNotifications();alert('✅ Servicio finalizado.')}function openAssignedNavigation(id){
     try{
       if(isDriver()){firstPersonMode=true;driverMapExploreMode=false;updateViewButtonUI();applyCameraPerspective();}
       const item=find(id);
@@ -3758,7 +3731,7 @@
     }
     function renderBasePending(){renderBaseNotifications()}
     function renderBaseActive(){renderBaseNotifications()}
-    function acceptDriver(id){const a=window.__yadahPendingBaseAssignments&&window.__yadahPendingBaseAssignments[id];const item=find(id);if(!item||item.driver!==unit()||item.status!=='assigned')return;item.status='accepted';item.acceptedAt=now();const driverLabel=typeof displayUnitName==='function'?displayUnitName(item.driver):item.driver;if(typeof window.YadahPublishCareerAnnouncement==='function')window.YadahPublishCareerAnnouncement('accepted',driverLabel+' aceptó '+(item.place||a?.label||'Destino de base'),item.id);if(isDriver()){firstPersonMode=true;driverMapExploreMode=false;updateViewButtonUI();applyCameraPerspective();}window.__yadahBaseNoNavigation=true;pendingDestination=null;if(navRouteInfo)navRouteInfo.style.display='none';if(lblRouteStats)lblRouteStats.textContent='Destino seleccionado';try{if(destinationMarker){destinationMarker.remove();destinationMarker=null;}}catch(e){}if(window.__yadahPendingBaseAssignments)delete window.__yadahPendingBaseAssignments[id];publish();renderBasePending();renderBaseActive();alert(`✅ Servicio aceptado.\nDestino: ${item.place||a?.label||'Destino de base'}\n\nEl servicio queda activo hasta que pulses FINALIZAR.`)}
+    function acceptDriver(id){const a=window.__yadahPendingBaseAssignments&&window.__yadahPendingBaseAssignments[id];const item=find(id);if(!item||item.driver!==unit()||item.status!=='assigned')return;item.status='accepted';item.acceptedAt=now();if(isDriver()){firstPersonMode=true;driverMapExploreMode=false;updateViewButtonUI();applyCameraPerspective();}window.__yadahBaseNoNavigation=true;pendingDestination=null;if(navRouteInfo)navRouteInfo.style.display='none';if(lblRouteStats)lblRouteStats.textContent='Destino seleccionado';try{if(destinationMarker){destinationMarker.remove();destinationMarker=null;}}catch(e){}if(window.__yadahPendingBaseAssignments)delete window.__yadahPendingBaseAssignments[id];publish();renderBasePending();renderBaseActive();alert(`✅ Servicio aceptado.\nDestino: ${item.place||a?.label||'Destino de base'}\n\nEl servicio queda activo hasta que pulses FINALIZAR.`)}
     function rejectDriver(id){const item=find(id);if(!item||item.driver!==unit()||item.status!=='assigned')return;item.status='waiting';item.driver=null;item.assignedAt=null;item.acceptedAt=null;if(window.__yadahPendingBaseAssignments)delete window.__yadahPendingBaseAssignments[id];window.__yadahBaseNoNavigation=true;pendingDestination=null;if(navRouteInfo)navRouteInfo.style.display='none';if(lblRouteStats)lblRouteStats.textContent='Destino seleccionado';publish();renderBasePending()}
     function fmtTime(ts){return new Date(ts).toLocaleTimeString('es-SV',{hour:'2-digit',minute:'2-digit'})}
     function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
@@ -4100,20 +4073,25 @@
     (()=>{
      const ADMIN='Administrador Pro', MOD='Modulador', STORE='yadah_admin_profile_settings_v1', PASS_STORE='yadah_profile_passwords_v1';
      const defaults=['Clientes','Móvil 01','Móvil 02','Móvil 03','Móvil 04','Móvil 05','Móvil 06','Móvil 07','Móvil 08','Móvil 09','Móvil 10','Móvil 11','Móvil 12','Móvil 13','Móvil 14'];
+     const CODE_NAMES={"Móvil 01":"Lima 01","Móvil 02":"Alfa 02","Móvil 03":"Delta 03","Móvil 04":"Mike 04","Móvil 05":"Charly 05","Móvil 06":"Sierra 06","Móvil 07":"Tango 07","Móvil 08":"Eco 08","Móvil 09":"Hotel 09","Móvil 10":"Noviembre 10","Móvil 11":"Romeo 11","Móvil 12":"Golfo 12","Móvil 13":"Fox 13","Móvil 14":"Victor 14"};
+     const NAME_VERSION='yadah_code_profile_names_v1';
      const allProfiles=[ADMIN,MOD,...defaults];
-     const mobileProfiles=defaults.filter(id=>/^Móvil \d{2}$/.test(id));
      const read=()=>{try{return JSON.parse(localStorage.getItem(STORE)||'{"names":{},"disabled":[]}')}catch(e){return {names:{},disabled:[]}}};
      const write=o=>localStorage.setItem(STORE,JSON.stringify(o));
+     // Primera carga de esta versión: aplicar los nombres definidos en el código en este dispositivo.
+     if(localStorage.getItem(NAME_VERSION)!=='1'){
+       const initial=read(); initial.names={...(initial.names||{}),...CODE_NAMES}; write(initial); localStorage.setItem(NAME_VERSION,'1');
+     }
      const readPasswords=()=>{try{return JSON.parse(localStorage.getItem(PASS_STORE)||'{}')}catch(e){return {}}};
      const writePasswords=o=>localStorage.setItem(PASS_STORE,JSON.stringify(o));
      const active=()=>String(window.currentUnit||localStorage.getItem('yadah_terminal_id')||'');
      const allowed=()=>active()===ADMIN;
      const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-     const label=(id,st)=>id===ADMIN?'Admin':(st.names[id]||id);
+     const label=(id,st)=>id===ADMIN?'Admin':(st.names[id]||CODE_NAMES[id]||id);
      window.YadahProfileLabel= id => { const st=read(); return label(String(id),st); };
-     function renderLogin(){const grid=document.querySelector('.grid-units');if(!grid)return;const st=read();grid.querySelectorAll('button.btn-unit-select').forEach(b=>{const m=b.getAttribute('onclick')||'';const match=m.match(/solicitarAccesoPerfil\('([^']+)'\)/);if(!match)return;const id=match[1];if(id===ADMIN){b.innerHTML='<span>🛡️</span> Admin';return;}if(id===MOD)return;if(st.disabled.includes(id)){b.style.display='none';return;}b.style.display='';const name=st.names[id]||id;const icon=id==='Clientes'?'👥':'🚘';b.innerHTML='<span>'+icon+'</span> '+esc(name);});}
-     function renderPanel(){const list=document.getElementById('admin-profiles-list');if(!list)return;const st=read();list.innerHTML='';allProfiles.forEach(id=>{const disabled=st.disabled.includes(id);const name=label(id,st);const protectedProfile=[ADMIN,MOD].includes(id);const row=document.createElement('div');row.style.cssText='background:#111827;border:1px solid #334155;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px';row.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="font-size:.82rem">'+esc(name)+'</strong><span style="font-size:.68rem;color:'+(disabled?'#fca5a5':'#86efac')+'">'+(disabled?'Desactivado':'Activo')+'</span></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+(mobileProfiles.includes(id)?'<button data-rename="'+esc(id)+'" style="flex:1;min-width:100px;padding:8px;border:0;border-radius:7px;background:#0284c7;color:white;font-weight:700">Cambiar nombre</button>':'')+'<button data-password="'+esc(id)+'" style="flex:1;min-width:125px;padding:8px;border:0;border-radius:7px;background:#7c3aed;color:white;font-weight:700">Restablecer contraseña</button>'+(protectedProfile?'':'<button data-toggle="'+esc(id)+'" style="flex:1;min-width:100px;padding:8px;border:0;border-radius:7px;background:'+(disabled?'#15803d':'#b91c1c')+';color:white;font-weight:700">'+(disabled?'Reactivar perfil':'Desactivar perfil')+'</button>')+'</div>';list.appendChild(row);});
-     list.querySelectorAll('[data-rename]').forEach(b=>b.onclick=()=>{if(!allowed())return alert('Solo Admin puede administrar perfiles.');const id=b.dataset.rename;if(!mobileProfiles.includes(id))return alert('Solo se pueden cambiar los nombres de los móviles.');const st=read();const val=prompt('Nuevo nombre para '+id+':',st.names[id]||id);if(val===null)return;const clean=val.trim();if(!clean)return alert('El nombre no puede quedar vacío.');if(clean.length>32)return alert('Use máximo 32 caracteres.');if([ADMIN,MOD,'Admin','Clientes','Modulador'].includes(clean))return alert('Ese nombre está reservado.');if(mobileProfiles.some(other=>other!==id&&String((st.names&&st.names[other])||other).toLocaleLowerCase('es-SV')===clean.toLocaleLowerCase('es-SV')))return alert('Ese nombre ya está asignado a otro móvil.');st.names[id]=clean;write(st);renderPanel();renderLogin();if(typeof window.YadahRefreshProfileLabels==='function')window.YadahRefreshProfileLabels();});
+     function renderLogin(){const grid=document.querySelector('.grid-units');if(!grid)return;const st=read();grid.querySelectorAll('button.btn-unit-select').forEach(b=>{const m=b.getAttribute('onclick')||'';const match=m.match(/solicitarAccesoPerfil\('([^']+)'\)/);if(!match)return;const id=match[1];if(id===ADMIN){b.innerHTML='<span>🛡️</span> Admin';return;}if(id===MOD)return;if(st.disabled.includes(id)){b.style.display='none';return;}b.style.display='';const name=st.names[id]||CODE_NAMES[id]||id;const icon=id==='Clientes'?'👥':'🚘';b.innerHTML='<span>'+icon+'</span> '+esc(name);});}
+     function renderPanel(){const list=document.getElementById('admin-profiles-list');if(!list)return;const st=read();list.innerHTML='';allProfiles.forEach(id=>{const disabled=st.disabled.includes(id);const name=label(id,st);const protectedProfile=[ADMIN,MOD].includes(id);const row=document.createElement('div');row.style.cssText='background:#111827;border:1px solid #334155;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px';row.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="font-size:.82rem">'+esc(name)+'</strong><span style="font-size:.68rem;color:'+(disabled?'#fca5a5':'#86efac')+'">'+(disabled?'Desactivado':'Activo')+'</span></div><div style="display:flex;gap:6px;flex-wrap:wrap">'+(protectedProfile?'':'<button data-rename="'+esc(id)+'" style="flex:1;min-width:100px;padding:8px;border:0;border-radius:7px;background:#0284c7;color:white;font-weight:700">Cambiar nombre</button>')+'<button data-password="'+esc(id)+'" style="flex:1;min-width:125px;padding:8px;border:0;border-radius:7px;background:#7c3aed;color:white;font-weight:700">Restablecer contraseña</button>'+(protectedProfile?'':'<button data-toggle="'+esc(id)+'" style="flex:1;min-width:100px;padding:8px;border:0;border-radius:7px;background:'+(disabled?'#15803d':'#b91c1c')+';color:white;font-weight:700">'+(disabled?'Reactivar perfil':'Desactivar perfil')+'</button>')+'</div>';list.appendChild(row);});
+     list.querySelectorAll('[data-rename]').forEach(b=>b.onclick=()=>{if(!allowed())return alert('Solo Admin puede administrar perfiles.');const id=b.dataset.rename;const st=read();const val=prompt('Nuevo nombre para el perfil:',st.names[id]||id);if(val===null)return;const clean=val.trim();if(!clean)return alert('El nombre no puede quedar vacío.');if(clean.length>32)return alert('Use máximo 32 caracteres.');if([ADMIN,MOD,'Admin'].includes(clean))return alert('Ese nombre está reservado.');st.names[id]=clean;write(st);renderPanel();renderLogin();if(typeof window.YadahRefreshProfileLabels==='function')window.YadahRefreshProfileLabels();});
      list.querySelectorAll('[data-password]').forEach(b=>b.onclick=()=>{if(!allowed())return alert('Solo Admin puede restablecer contraseñas.');const id=b.dataset.password;const shown=label(id,read());const first=prompt('Nueva contraseña para '+shown+'. Mínimo 4 caracteres:');if(first===null)return;if(first.length<4)return alert('La contraseña debe tener al menos 4 caracteres.');const second=prompt('Repita la nueva contraseña para '+shown+':');if(second===null)return;if(first!==second)return alert('Las contraseñas no coinciden. No se guardaron los cambios.');const pass=readPasswords();pass[id]=first;writePasswords(pass);alert('Contraseña actualizada para '+shown+'. En esta prueba solo aplica a este navegador.');});
      list.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{if(!allowed())return alert('Solo Admin puede administrar perfiles.');const id=b.dataset.toggle;const st=read();if(st.disabled.includes(id)){st.disabled=st.disabled.filter(x=>x!==id);}else{if(!confirm('¿Desactivar el perfil '+label(id,st)+'? Dejará de aparecer en el acceso de este navegador.'))return;st.disabled.push(id);}write(st);renderPanel();renderLogin();});}
      function openPanel(){if(!allowed())return alert('🔒 Solo Admin puede abrir la administración de perfiles.');const pass=prompt('🔐 Confirme la contraseña de Admin:');if(pass===null)return;const passwords=readPasswords();const expected=Object.prototype.hasOwnProperty.call(passwords,ADMIN)?passwords[ADMIN]:'9519';if(pass!==expected)return alert('Contraseña incorrecta.');renderPanel();document.getElementById('admin-profiles-panel').style.display='block';}
