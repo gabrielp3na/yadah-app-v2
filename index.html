@@ -695,8 +695,17 @@
     const ALL_UNITS = Array.from({ length: 14 }, (_, i) => `Móvil ${String(i + 1).padStart(2, '0')}`);
     const YADAH_CODE_UNIT_NAMES = {"Móvil 01":"Lima 01","Móvil 02":"Alfa 01","Móvil 03":"Delta 01","Móvil 04":"Mike 01","Móvil 05":"Charly 01","Móvil 06":"Sierra 01","Móvil 07":"Tango 01","Móvil 08":"Eco 01","Móvil 09":"Hotel 01","Móvil 10":"Noviembre 01","Móvil 11":"Romeo 01","Móvil 12":"Golfo 01","Móvil 13":"Fox 01","Móvil 14":"Victor 01"};
     function displayUnitName(unitId) {
-      try { const cfg = JSON.parse(localStorage.getItem('yadah_admin_profile_settings_v1') || '{"names":{}}'); return (cfg.names && cfg.names[unitId]) || YADAH_CODE_UNIT_NAMES[unitId] || unitId; }
-      catch (_) { return YADAH_CODE_UNIT_NAMES[unitId] || unitId; }
+      const raw = String(unitId || '');
+      const isCurrentUser = /\\s\\(Tú\\)$/.test(raw);
+      const technicalId = raw.replace(/\\s\\(Tú\\)$/, '');
+      let visibleName = technicalId;
+      try {
+        const cfg = JSON.parse(localStorage.getItem('yadah_admin_profile_settings_v1') || '{"names":{}}');
+        visibleName = (cfg.names && cfg.names[technicalId]) || YADAH_CODE_UNIT_NAMES[technicalId] || technicalId;
+      } catch (_) {
+        visibleName = YADAH_CODE_UNIT_NAMES[technicalId] || technicalId;
+      }
+      return visibleName + (isCurrentUser ? ' (Tú)' : '');
     }
     const fleetStatusMap = {};
     ALL_UNITS.forEach(id => { fleetStatusMap[id] = { lastSeen: 0, speed: 0, lat: null, lon: null, stoppedSince: null, state: 'offline', arrivalTime: null }; });
